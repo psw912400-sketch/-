@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>내 맘대로 내비 (프로토타입)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="icons/navi.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   *{box-sizing:border-box}
@@ -31,6 +36,15 @@
   #steps small{color:#888}
   #guide{position:sticky;bottom:0;background:#111;color:#fff;border-radius:8px;padding:10px;margin-top:8px;display:none;font-size:15px}
   .msg{font-size:13px;color:#b45309;margin:6px 0}
+  .cost{display:flex;justify-content:space-between;font-size:13px;margin-top:6px;padding-top:6px;border-top:1px dashed #ddd}
+  .cost b{font-size:15px}
+  details{margin:6px 0 8px;font-size:13px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:6px 10px}
+  summary{cursor:pointer;font-weight:600}
+  details label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+  details input,details select{flex:none;width:130px;padding:5px;font-size:13px;border:1px solid #ccc;border-radius:6px}
+  .wp{display:flex;justify-content:space-between;align-items:center;font-size:13px;background:#fff;border:1px solid #e3e3e3;border-radius:6px;padding:4px 8px;margin:4px 0}
+  .wp button{padding:2px 7px}
+  .poi{font-size:13px}.poi button{margin-top:4px}
   @media(max-width:760px){body{flex-direction:column-reverse}#panel{width:100%;height:55vh;border-right:0}#map{height:45vh;flex:none}}
 </style>
 </head>
@@ -43,6 +57,17 @@
   <div class="row"><input id="to" placeholder="도착지 (예: 부산역)"></div>
   <div class="row"><button class="primary" id="go" style="flex:1">경로 비교하기</button><button id="swap">⇅</button></div>
   <div class="hint">지도를 클릭하면 출발지 → 도착지 순서로 지정됩니다.</div>
+  <div id="wps"></div>
+  <details>
+    <summary>⚙ 비용 설정 (통행료·유류비 계산)</summary>
+    <label>차종 <select id="vclass">
+      <option value="1">1종 승용차</option><option value="0.5">경차 (50% 할인)</option>
+      <option value="1.1">2종 중형</option><option value="1.2">3종 대형</option></select></label>
+    <label>연비 (km/L) <input id="eff" type="number" value="12" min="3" max="40" step="0.5"></label>
+    <label>유가 (원/L) <input id="fuelp" type="number" value="1650" step="10"></label>
+    <div class="hint">통행료는 고속도로 요금 체계(기본요금 + km당 요금)로 계산한 <b>추정치</b>이며 실제 요금표와 다를 수 있어요.</div>
+  </details>
+  <div class="row"><button id="poi" style="flex:1">⛽ 경로 주변 주유소·휴게소 찾기</button></div>
   <div id="msg" class="msg"></div>
   <div id="cards"></div>
   <button id="start" class="primary" style="width:100%;display:none">▶ 선택한 경로로 안내 시작</button>
@@ -131,16 +156,45 @@ function decode6(str){
   return out;
 }
 
+// ---- 통행료·유류비 추정 ----
+// 한국도로공사 1종(승용) 요금 체계 근사값: 기본요금 + km당 주행요금 (값은 필요시 수정)
+const TOLL_BASE = 900, TOLL_PER_KM = 44.3;
+function estToll(r){
+  const km = r.maneuvers.filter(m=>m.toll).reduce((a,m)=>a+m.length,0);
+  if(km<=0) return 0;
+  const k = +$("vclass").value;
+  return Math.round((TOLL_BASE + TOLL_PER_KM*km) * k / 100) * 100;
+}
+function estFuel(r){ return Math.round(r.summary.length / +$("eff").value * +$("fuelp").value / 100) * 100; }
+const won = n => n.toLocaleString("ko-KR")+"원";
+
+let waypoints = [];
+function renderWps(){
+  $("wps").innerHTML = waypoints.map((w,i)=>`<div class="wp"><span>📌 경유 ${i+1}: ${w.name}</span><button onclick="removeWp(${i})">✕</button></div>`).join("");
+}
+function removeWp(i){ waypoints.splice(i,1); renderWps(); if(pts.from&&pts.to) run(); }
+function addWp(lat,lon,name){ waypoints.push({lat,lon,name}); renderWps(); map.closePopup(); run(); }
+
 async function fetchRoute(opt){
   const body = {
-    locations:[{lat:pts.from.lat,lon:pts.from.lng},{lat:pts.to.lat,lon:pts.to.lng}],
+    locations:[{lat:pts.from.lat,lon:pts.from.lng},
+      ...waypoints.map(w=>({lat:w.lat,lon:w.lon})),
+      {lat:pts.to.lat,lon:pts.to.lng}],
     costing:"auto", costing_options:{auto:opt.costing},
     directions_options:{language:"ko-KR"}
   };
   const r = await fetch(VALHALLA,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(!r.ok) throw new Error("경로 서버 오류 "+r.status);
-  const t = (await r.json()).trip, leg = t.legs[0];
-  return {opt, summary:t.summary, shape:decode6(leg.shape), maneuvers:leg.maneuvers};
+  const t = (await r.json()).trip;
+  // 경유지가 있으면 leg가 여러 개 → 하나로 합침
+  let shape=[], maneuvers=[];
+  for(const leg of t.legs){
+    const off = shape.length, sh = decode6(leg.shape);
+    shape = shape.concat(off? sh.slice(1): sh);
+    const adj = off? off-1 : 0;
+    maneuvers = maneuvers.concat(leg.maneuvers.map(m=>({...m, begin_shape_index:m.begin_shape_index+adj, end_shape_index:m.end_shape_index+adj})));
+  }
+  return {opt, summary:t.summary, shape, maneuvers};
 }
 
 async function run(){
@@ -169,12 +223,15 @@ function dedupe(){
 function render(){
   Object.values(layers).forEach(l=>map.removeLayer(l)); layers={};
   const fastest = Math.min(...results.map(r=>r.summary.time));
+  results.forEach(r=>{ r.toll=estToll(r); r.fuel=estFuel(r); r.total=r.toll+r.fuel; });
+  const cheapest = Math.min(...results.map(r=>r.total));
   $("cards").innerHTML = results.map(r=>{
     const s=r.summary, diff=Math.round((s.time-fastest)/60);
     return `<div class="card" id="c_${r.opt.id}" style="--c:${r.opt.color}" onclick="select('${r.opt.id}')">
       <div class="t"><b style="color:${r.opt.color}">${r.opt.name}</b><span class="big">${fmtTime(s.time)}</span></div>
       <div class="d">${fmtDist(s.length)}${diff>0?` · 최단시간 대비 +${diff}분`:" · 최단시간"}</div>
-      <div class="d">${s.has_toll?'<span class="tag toll">통행료 있음</span>':'<span class="tag free">통행료 없음</span>'}${s.has_highway?'<span class="tag hw">고속도로 포함</span>':''}</div>
+      <div class="d">${s.has_toll?'<span class="tag toll">통행료 있음</span>':'<span class="tag free">통행료 없음</span>'}${s.has_highway?'<span class="tag hw">고속도로 포함</span>':''}${r.total===cheapest?'<span class="tag free">💰 최저 비용</span>':''}</div>
+      <div class="cost"><span>통행료 ≈ <b>${won(r.toll)}</b> · 유류비 ≈ ${won(r.fuel)}</span><span>합계 <b>${won(r.total)}</b></span></div>
       <div class="d">${r.opt.desc}${r.also?` <small>(같은 경로: ${r.also.join(", ")})</small>`:""}</div>
     </div>`;
   }).join("");
@@ -191,20 +248,51 @@ function select(id){
   layers[id].bringToFront();
   map.fitBounds(layers[id].getBounds().pad(0.1));
   curSteps = selected.maneuvers;
-  $("steps").innerHTML = curSteps.map((m,i)=>`<li id="s${i}">${m.instruction} <small>${fmtDist(m.length)}</small></li>`).join("");
+  $("steps").innerHTML = curSteps.map((m,i)=>`<li id="s${i}">${m.toll?"💰 ":""}${m.instruction} <small>${fmtDist(m.length)}</small></li>`).join("");
   $("start").style.display = "block";
 }
+
+["vclass","eff","fuelp"].forEach(id=>$(id).addEventListener("change",()=>{ if(results.length){ const keep=selected&&selected.opt.id; render(); if(keep) select(keep); } }));
+
+// ---- 경로 주변 주유소·휴게소 (OpenStreetMap Overpass) ----
+const OVERPASS = ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+let poiLayer = L.layerGroup().addTo(map);
+$("poi").onclick = async ()=>{
+  if(!selected){ $("msg").textContent="먼저 경로를 선택해주세요."; return; }
+  $("msg").textContent = "주변 시설 검색 중…"; poiLayer.clearLayers();
+  const step = Math.max(1, Math.floor(selected.shape.length/60));
+  const line = selected.shape.filter((_,i)=>i%step===0).map(p=>p[0].toFixed(4)+","+p[1].toFixed(4)).join(",");
+  const q = `[out:json][timeout:25];(node["amenity"="fuel"](around:1500,${line});nwr["highway"="services"](around:1500,${line});nwr["highway"="rest_area"](around:1500,${line}););out center 150;`;
+  let data=null;
+  for(const url of OVERPASS){
+    try{ const r=await fetch(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}}); if(r.ok){ data=await r.json(); break; } }catch(e){}
+  }
+  if(!data){ $("msg").textContent="주변 시설 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요."; return; }
+  let n=0;
+  for(const e of data.elements){
+    const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon; if(lat==null) continue;
+    const t=e.tags||{}, fuel=t.amenity==="fuel", name=t.name||(fuel?"주유소":"휴게소");
+    const brand=t.brand?` (${t.brand})`:"";
+    const m=L.marker([lat,lon],{icon:L.divIcon({className:"",html:`<div style="font-size:20px">${fuel?"⛽":"🅿️"}</div>`,iconSize:[22,22]})});
+    m.bindPopup(`<div class="poi"><b>${name}</b>${brand}<br>${fuel?"주유소":"휴게소/쉼터"}<br><button onclick="addWp(${lat},${lon},'${name.replace(/'/g,"")}')">경유지로 추가</button></div>`);
+    poiLayer.addLayer(m); n++;
+  }
+  $("msg").textContent = n? `주변 시설 ${n}곳 (마커를 눌러 경유지로 추가)` : "경로 근처에서 찾은 시설이 없어요.";
+};
 
 // ---- 간이 안내 모드 (GPS를 따라가며 다음 안내를 음성/텍스트로) ----
 const dist = (a,b)=>map.distance(a,b);
 let stepIdx = 0, spoken = {};
 function speak(t){ if("speechSynthesis" in window){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; speechSynthesis.speak(u);} }
-function stopGuide(){ if(watchId!=null) navigator.geolocation.clearWatch(watchId); watchId=null; $("guide").style.display="none"; $("start").textContent="▶ 선택한 경로로 안내 시작"; }
+let wakeLock=null;
+async function keepAwake(on){ try{ if(on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); else if(wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && watchId!=null) keepAwake(true); });
+function stopGuide(){ keepAwake(false); if(watchId!=null) navigator.geolocation.clearWatch(watchId); watchId=null; $("guide").style.display="none"; $("start").textContent="▶ 선택한 경로로 안내 시작"; }
 
 $("start").onclick = ()=>{
   if(watchId!=null){ stopGuide(); return; }
   if(!selected) return;
-  stepIdx = 0; spoken = {};
+  stepIdx = 0; spoken = {}; keepAwake(true);
   $("start").textContent = "■ 안내 종료"; $("guide").style.display="block";
   const me = L.circleMarker([0,0],{radius:8,color:"#fff",fillColor:"#2563eb",fillOpacity:1}).addTo(map);
   watchId = navigator.geolocation.watchPosition(p=>{
@@ -222,6 +310,7 @@ $("start").onclick = ()=>{
     if(d<25) stepIdx++;
   }, ()=>{ $("guide").textContent="위치를 가져올 수 없어요."; }, {enableHighAccuracy:true, maximumAge:1000});
 };
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw-navi.js").catch(()=>{});
 </script>
 </body>
 </html>
