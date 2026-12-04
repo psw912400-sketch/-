@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 맘대로 내비 (프로토타입)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Malgun Gothic",sans-serif;display:flex;height:100vh;color:#222}
+  #panel{width:380px;max-width:100%;overflow-y:auto;padding:14px;border-right:1px solid #ddd;background:#fafafa}
+  #map{flex:1}
+  h1{font-size:18px;margin:0 0 4px}
+  .sub{font-size:12px;color:#777;margin-bottom:12px}
+  .row{display:flex;gap:6px;margin-bottom:6px}
+  input{flex:1;padding:8px;border:1px solid #ccc;border-radius:6px;font-size:14px;min-width:0}
+  button{padding:8px 10px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
+  button.primary{background:#2563eb;color:#fff;border-color:#2563eb}
+  .hint{font-size:12px;color:#888;margin:4px 0 10px}
+  .card{border:2px solid #e3e3e3;border-radius:10px;padding:10px;margin:8px 0;background:#fff;cursor:pointer}
+  .card.sel{border-color:var(--c)}
+  .card .t{display:flex;justify-content:space-between;align-items:baseline}
+  .card b{font-size:14px}
+  .card .big{font-size:20px;font-weight:700}
+  .card .d{font-size:12px;color:#666;margin-top:2px}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;margin-right:4px}
+  .free{background:#dcfce7;color:#166534}.toll{background:#fee2e2;color:#991b1b}.hw{background:#e0e7ff;color:#3730a3}
+  #steps{font-size:13px;padding-left:0;list-style:none;margin:8px 0}
+  #steps li{padding:6px 4px;border-bottom:1px solid #eee}
+  #steps li.now{background:#fef9c3;font-weight:700}
+  #steps small{color:#888}
+  #guide{position:sticky;bottom:0;background:#111;color:#fff;border-radius:8px;padding:10px;margin-top:8px;display:none;font-size:15px}
+  .msg{font-size:13px;color:#b45309;margin:6px 0}
+  @media(max-width:760px){body{flex-direction:column-reverse}#panel{width:100%;height:55vh;border-right:0}#map{height:45vh;flex:none}}
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>🚗 내 맘대로 내비</h1>
+  <div class="sub">유료도로를 강요하지 않고, 경로 옵션을 나란히 비교해서 고르는 프로토타입</div>
+
+  <div class="row"><input id="from" placeholder="출발지 (비우면 지도 클릭/내 위치)"><button id="loc" title="내 위치">📍</button></div>
+  <div class="row"><input id="to" placeholder="도착지 (예: 부산역)"></div>
+  <div class="row"><button class="primary" id="go" style="flex:1">경로 비교하기</button><button id="swap">⇅</button></div>
+  <div class="hint">지도를 클릭하면 출발지 → 도착지 순서로 지정됩니다.</div>
+  <div id="msg" class="msg"></div>
+  <div id="cards"></div>
+  <button id="start" class="primary" style="width:100%;display:none">▶ 선택한 경로로 안내 시작</button>
+  <div id="guide"></div>
+  <ol id="steps"></ol>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const VALHALLA = "https://valhalla1.openstreetmap.de/route";
+
+// 경로 옵션: 여기만 고치면 새로운 선택지를 추가할 수 있습니다.
+// use_tolls / use_highways: 0(최대한 회피) ~ 1(적극 이용)
+const OPTIONS = [
+  {id:"fast",  name:"가장 빠른 길",       color:"#2563eb", desc:"유료도로 포함, 시간 최우선", costing:{use_tolls:1, use_highways:1}},
+  {id:"mix",   name:"균형 (통행료 절충)", color:"#9333ea", desc:"시간이 크게 늘지 않는 선에서 통행료 줄이기", costing:{use_tolls:0.4, use_highways:0.7}},
+  {id:"free",  name:"무료도로 우선",      color:"#16a34a", desc:"통행료 구간을 최대한 피함(완전 보장은 아님), 고속도로는 허용", costing:{use_tolls:0, use_highways:1}},
+  {id:"local", name:"국도·일반도로만",    color:"#ea580c", desc:"유료도로·고속도로 모두 회피", costing:{use_tolls:0, use_highways:0}},
+  {id:"short", name:"최단 거리",          color:"#0891b2", desc:"거리 최소 (연료 절약)", costing:{shortest:true, use_tolls:0.5}},
+];
+
+const map = L.map("map").setView([36.5, 127.8], 7);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+
+let pts = {from:null, to:null}, markers = {}, results = [], layers = {}, selected = null, watchId = null, curSteps = [];
+
+const $ = id => document.getElementById(id);
+const fmtTime = s => { const m = Math.round(s/60); return m>=60 ? Math.floor(m/60)+"시간 "+(m%60)+"분" : m+"분"; };
+const fmtDist = km => km>=1 ? km.toFixed(1)+"km" : Math.round(km*1000)+"m";
+
+function setPoint(k, ll, label){
+  pts[k] = ll;
+  if(markers[k]) map.removeLayer(markers[k]);
+  markers[k] = L.marker(ll).addTo(map).bindTooltip(k==="from"?"출발":"도착",{permanent:true,direction:"top"});
+  if(label) $(k).value = label;
+}
+
+map.on("click", e=>{
+  const k = !pts.from ? "from" : !pts.to ? "to" : "to";
+  setPoint(k, e.latlng, e.latlng.lat.toFixed(4)+", "+e.latlng.lng.toFixed(4));
+  if(pts.from && pts.to) run();
+});
+
+async function geocode(q){
+  const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&accept-language=ko&q="+encodeURIComponent(q));
+  const j = await r.json();
+  if(!j.length) throw new Error("'"+q+"' 위치를 찾지 못했어요.");
+  return L.latLng(+j[0].lat, +j[0].lon);
+}
+
+async function resolveInputs(){
+  for(const k of ["from","to"]){
+    const v = $(k).value.trim();
+    if(!v) continue;
+    const m = v.match(/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/);
+    if(m) setPoint(k, L.latLng(+m[1], +m[2]));
+    else if(!pts[k] || markers[k]._label!==v){ const ll = await geocode(v); setPoint(k, ll); markers[k]._label = v; }
+  }
+}
+
+$("loc").onclick = ()=>{
+  navigator.geolocation.getCurrentPosition(p=>{
+    setPoint("from", L.latLng(p.coords.latitude,p.coords.longitude), "내 위치");
+    map.setView(pts.from, 12);
+  }, ()=>$("msg").textContent="위치 권한을 허용해주세요.");
+};
+$("swap").onclick = ()=>{
+  [pts.from,pts.to]=[pts.to,pts.from]; const a=$("from").value; $("from").value=$("to").value; $("to").value=a;
+  for(const k of ["from","to"]) if(pts[k]) setPoint(k, pts[k]);
+};
+$("go").onclick = run;
+["from","to"].forEach(k=>$(k).addEventListener("keydown",e=>{ if(e.key==="Enter") run(); }));
+
+function decode6(str){
+  let i=0,lat=0,lng=0,out=[];
+  while(i<str.length){
+    let b,s=0,r=0;
+    do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);
+    lat+=(r&1)?~(r>>1):(r>>1);
+    s=0;r=0;
+    do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);
+    lng+=(r&1)?~(r>>1):(r>>1);
+    out.push([lat/1e6,lng/1e6]);
+  }
+  return out;
+}
+
+async function fetchRoute(opt){
+  const body = {
+    locations:[{lat:pts.from.lat,lon:pts.from.lng},{lat:pts.to.lat,lon:pts.to.lng}],
+    costing:"auto", costing_options:{auto:opt.costing},
+    directions_options:{language:"ko-KR"}
+  };
+  const r = await fetch(VALHALLA,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("경로 서버 오류 "+r.status);
+  const t = (await r.json()).trip, leg = t.legs[0];
+  return {opt, summary:t.summary, shape:decode6(leg.shape), maneuvers:leg.maneuvers};
+}
+
+async function run(){
+  $("msg").textContent = ""; stopGuide();
+  try{ await resolveInputs(); }catch(e){ $("msg").textContent = e.message; return; }
+  if(!pts.from || !pts.to){ $("msg").textContent="출발지와 도착지를 지정해주세요."; return; }
+  $("cards").innerHTML = "<div class='hint'>경로 계산 중…</div>";
+  const settled = await Promise.allSettled(OPTIONS.map(fetchRoute));
+  results = settled.filter(s=>s.status==="fulfilled").map(s=>s.value);
+  if(!results.length){ $("cards").innerHTML=""; $("msg").textContent = "경로를 찾지 못했어요. (서버 응답 실패 또는 도로 미연결)"; return; }
+  dedupe(); render();
+  select(results[0].opt.id);
+  map.fitBounds(L.latLngBounds([pts.from, pts.to]).pad(0.25));
+}
+
+// 서로 같은 경로(거리·시간 거의 동일)는 하나로 합쳐 표시
+function dedupe(){
+  const out=[];
+  for(const r of results){
+    const same = out.find(o=>Math.abs(o.summary.length-r.summary.length)<0.3 && Math.abs(o.summary.time-r.summary.time)<30 && o.summary.has_toll===r.summary.has_toll);
+    if(same) same.also=(same.also||[]).concat(r.opt.name); else out.push(r);
+  }
+  results = out;
+}
+
+function render(){
+  Object.values(layers).forEach(l=>map.removeLayer(l)); layers={};
+  const fastest = Math.min(...results.map(r=>r.summary.time));
+  $("cards").innerHTML = results.map(r=>{
+    const s=r.summary, diff=Math.round((s.time-fastest)/60);
+    return `<div class="card" id="c_${r.opt.id}" style="--c:${r.opt.color}" onclick="select('${r.opt.id}')">
+      <div class="t"><b style="color:${r.opt.color}">${r.opt.name}</b><span class="big">${fmtTime(s.time)}</span></div>
+      <div class="d">${fmtDist(s.length)}${diff>0?` · 최단시간 대비 +${diff}분`:" · 최단시간"}</div>
+      <div class="d">${s.has_toll?'<span class="tag toll">통행료 있음</span>':'<span class="tag free">통행료 없음</span>'}${s.has_highway?'<span class="tag hw">고속도로 포함</span>':''}</div>
+      <div class="d">${r.opt.desc}${r.also?` <small>(같은 경로: ${r.also.join(", ")})</small>`:""}</div>
+    </div>`;
+  }).join("");
+  for(const r of results){
+    layers[r.opt.id] = L.polyline(r.shape,{color:r.opt.color,weight:5,opacity:.35}).addTo(map).on("click",()=>select(r.opt.id));
+  }
+}
+
+function select(id){
+  selected = results.find(r=>r.opt.id===id); if(!selected) return;
+  stopGuide();
+  document.querySelectorAll(".card").forEach(c=>c.classList.toggle("sel", c.id==="c_"+id));
+  for(const r of results) layers[r.opt.id].setStyle({opacity:r.opt.id===id?.95:.3, weight:r.opt.id===id?7:4});
+  layers[id].bringToFront();
+  map.fitBounds(layers[id].getBounds().pad(0.1));
+  curSteps = selected.maneuvers;
+  $("steps").innerHTML = curSteps.map((m,i)=>`<li id="s${i}">${m.instruction} <small>${fmtDist(m.length)}</small></li>`).join("");
+  $("start").style.display = "block";
+}
+
+// ---- 간이 안내 모드 (GPS를 따라가며 다음 안내를 음성/텍스트로) ----
+const dist = (a,b)=>map.distance(a,b);
+let stepIdx = 0, spoken = {};
+function speak(t){ if("speechSynthesis" in window){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; speechSynthesis.speak(u);} }
+function stopGuide(){ if(watchId!=null) navigator.geolocation.clearWatch(watchId); watchId=null; $("guide").style.display="none"; $("start").textContent="▶ 선택한 경로로 안내 시작"; }
+
+$("start").onclick = ()=>{
+  if(watchId!=null){ stopGuide(); return; }
+  if(!selected) return;
+  stepIdx = 0; spoken = {};
+  $("start").textContent = "■ 안내 종료"; $("guide").style.display="block";
+  const me = L.circleMarker([0,0],{radius:8,color:"#fff",fillColor:"#2563eb",fillOpacity:1}).addTo(map);
+  watchId = navigator.geolocation.watchPosition(p=>{
+    const here = L.latLng(p.coords.latitude,p.coords.longitude); me.setLatLng(here); map.panTo(here);
+    const shape = selected.shape;
+    // 경로 이탈 감지 (경로상 가장 가까운 점까지 거리)
+    let best = Infinity; for(const q of shape){ const d=dist(here,q); if(d<best) best=d; }
+    if(best>80){ setPoint("from", here, "내 위치"); $("guide").textContent="경로 이탈 – 재탐색 중…"; const keep=selected.opt.id; run().then(()=>select(keep)); return; }
+    // 다음 안내 지점
+    const m = curSteps[stepIdx+1]; if(!m){ $("guide").textContent="목적지 도착!"; speak("목적지에 도착했습니다."); stopGuide(); return; }
+    const mp = L.latLng(shape[m.begin_shape_index]); const d = dist(here, mp);
+    $("guide").innerHTML = `<b>${Math.round(d)}m</b> 앞 · ${m.instruction}`;
+    document.querySelectorAll("#steps li").forEach((li,i)=>li.classList.toggle("now", i===stepIdx+1));
+    for(const th of [500,150]) if(d<th && !spoken[stepIdx+":"+th]){ spoken[stepIdx+":"+th]=1; speak(`${th}미터 앞, ${m.instruction}`); }
+    if(d<25) stepIdx++;
+  }, ()=>{ $("guide").textContent="위치를 가져올 수 없어요."; }, {enableHighAccuracy:true, maximumAge:1000});
+};
+</script>
+</body>
+</html>
