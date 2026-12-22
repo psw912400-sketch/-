@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>입찰 도우미</title>
+<style>
+body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:16px;color:#222}
+section{border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 12px;font-size:18px}label{display:inline-block;margin:0 12px 8px 0;font-size:13px}
+input{display:block;padding:6px;font-size:14px}button{padding:7px 14px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}
+td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}
+.msg{color:#b00020;font-size:13px}.note{color:#666;font-size:12px}.wide{overflow-x:auto}
+</style></head><body>
+<h1>입찰 도우미 (청소용역)</h1>
+
+<section><h2>1. 인증키 저장 (처음 한 번)</h2>
+<label>공공데이터포털 일반 인증키<input id="key" type="password" size="60"></label>
+<button id="saveKey">저장</button> <span id="keyMsg" class="msg"></span></section>
+
+<section><h2>2. 공고 수집</h2>
+<label>검색어(쉼표로 구분)<input id="keywords" value="청소,미화" size="30"></label>
+<label>참가제한지역(비우면 전체)<input id="region" placeholder="예: 경기도"></label>
+<label>최근 며칠<input id="days" type="number" value="7" min="1" max="60"></label>
+<button id="search">수집</button> <button id="csv" disabled>엑셀용 저장</button>
+<div id="searchMsg" class="msg"></div>
+<div class="note">지역을 넣으면 전국 공고가 빠질 수 있습니다. 국방전자조달(D2B) 공고는 아직 수집하지 않습니다.</div>
+<div class="wide"><table id="list"></table></div></section>
+
+<section id="calcBox"><h2>3. 투찰금액 계산</h2>
+<div id="picked" class="note"></div>
+<label>기초금액(원)<input id="base" inputmode="numeric"></label>
+<label>낙찰하한율(%) — 공고문 확인<input id="rate" inputmode="decimal"></label>
+<label>A값(원, 없으면 0)<input id="a" value="0" inputmode="numeric"></label>
+<label>예비가격 범위 하한(%)<input id="low" value="-2" size="6"></label>
+<label>상한(%)<input id="high" value="2" size="6"></label>
+<button id="calc">계산</button> <div id="calcMsg" class="msg"></div>
+<div id="center"></div><table id="result"></table>
+<div class="note">통과확률은 "낙찰하한선에 미달하지 않을 확률"의 모의추첨 근사치이며 낙찰 확률이 아닙니다.
+금액을 높이면 하한 통과는 쉬워지지만 다른 업체보다 높아져 1순위가 되기 어렵습니다.
+투찰 전에 공고문의 하한율·A값·예비가격 범위·계산식을 반드시 확인하세요.</div></section>
+
+<script>
+const $ = id => document.getElementById(id);
+const won = n => Number(n).toLocaleString("ko-KR") + "원";
+const num = v => String(v ?? "").replace(/,/g, "").trim();
+let items = [];
+
+async function api(path, body) {
+  const res = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "오류");
+  return data;
+}
+function row(table, cells, tag = "td") {
+  const tr = table.insertRow();
+  for (const c of cells) {
+    const el = document.createElement(tag);
+    el.append(c ?? "");
+    tr.append(el);
+  }
+}
+function button(text, fn) {
+  const b = document.createElement("button");
+  b.textContent = text; b.onclick = fn; return b;
+}
+function link(url) {
+  if (!/^https?:\/\//.test(url || "")) return "";
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "공고문";
+  return a;
+}
+async function pick(it) {
+  $("picked").textContent = it.bidNtceNm + " (" + it.bidNtceNo + ")";
+  for (const id of ["base", "rate"]) $(id).value = "";
+  $("a").value = "0"; $("low").value = "-2"; $("high").value = "2";
+  $("center").textContent = ""; $("result").textContent = "";
+  $("rate").value = it.sucsfbidLwltRate || "";
+  $("calcMsg").textContent = "기초금액 조회 중...";
+  $("calcBox").scrollIntoView({behavior: "smooth"});
+  try {
+    const {item} = await api("/api/basis", {bidNtceNo: it.bidNtceNo});
+    if (!item || !item.bssamt) throw new Error("기초금액이 아직 없습니다. 공고문을 보고 직접 입력하세요.");
+    $("base").value = item.bssamt;
+    if (item.rsrvtnPrceRngBgnRate) $("low").value = Number(item.rsrvtnPrceRngBgnRate);
+    if (item.rsrvtnPrceRngEndRate) $("high").value = Number(item.rsrvtnPrceRngEndRate);
+    $("calcMsg").textContent = "A값은 자동 입력되지 않습니다. 공고문에서 확인하세요.";
+  } catch (e) { $("calcMsg").textContent = e.message + " (직접 입력해도 계산됩니다)"; }
+}
+$("saveKey").onclick = async () => {
+  try { await api("/api/key", {key: $("key").value}); $("keyMsg").textContent = "저장했습니다."; $("key").value = ""; }
+  catch (e) { $("keyMsg").textContent = e.message; }
+};
+$("search").onclick = async () => {
+  $("search").disabled = true; $("searchMsg").textContent = "수집 중..."; $("list").textContent = "";
+  try {
+    ({items} = await api("/api/search", {keywords: $("keywords").value, region: $("region").value, days: $("days").value}));
+    $("searchMsg").textContent = items.length + "건";
+    $("csv").disabled = !items.length;
+    row($("list"), ["마감", "공고명", "발주기관", "추정가격", "하한율", "", ""], "th");
+    for (const it of items)
+      row($("list"), [it.bidClseDt, it.bidNtceNm, it.dminsttNm, it.presmptPrce ? won(it.presmptPrce) : "",
+        it.sucsfbidLwltRate, link(it.bidNtceDtlUrl), button("계산", () => pick(it))]);
+  } catch (e) { $("searchMsg").textContent = e.message; }
+  $("search").disabled = false;
+};
+$("csv").onclick = () => {
+  const cols = {bidNtceNo: "공고번호", bidNtceNm: "공고명", dminsttNm: "수요기관", bidClseDt: "마감일시",
+    opengDt: "개찰일시", presmptPrce: "추정가격", sucsfbidLwltRate: "낙찰하한율", bidNtceDtlUrl: "링크"};
+  const cell = v => {
+    let s = String(v ?? "");
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  const lines = [Object.values(cols), ...items.map(it => Object.keys(cols).map(k => it[k]))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], {type: "text/csv"}));
+  a.download = "입찰공고.csv"; a.click();
+};
+$("calc").onclick = async () => {
+  $("calcMsg").textContent = ""; $("center").textContent = ""; $("result").textContent = "";
+  try {
+    const body = {};
+    for (const id of ["base", "rate", "a", "low", "high"]) body[id] = num($(id).value);
+    const r = await api("/api/calc", body);
+    $("center").textContent = "예정가격이 기초금액과 같을 때의 낙찰하한가: " + won(r.center);
+    row($("result"), ["하한 통과확률(근사)", "투찰금액", "기초금액 대비"], "th");
+    for (const x of r.rows) row($("result"), [x.pass_pct + "%", won(x.bid), x.bid_rate + "%"]);
+  } catch (e) { $("calcMsg").textContent = e.message; }
+};
+</script></body></html>
