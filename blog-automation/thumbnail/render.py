@@ -16,6 +16,11 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME = "/opt/pw-browsers/chromium"
 FONT = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff2/Pretendard-%s.woff2"
+# 제목·업체명에 쓰는 둥근 글꼴 (모두 OFL)
+ROUND = {
+    "jua": "https://raw.githubusercontent.com/google/fonts/main/ofl/jua/Jua-Regular.ttf",
+    "nanum": "https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundEB.woff2",
+}
 LOGO = f'<img src="{(ROOT / "images/logo-horizontal.png").as_uri()}">'
 
 # rgb: 바탕색, fg: 글자, hi: 강조 줄, tag/tagfg: 태그
@@ -35,6 +40,7 @@ p.add_argument("--title", required=True)
 p.add_argument("--sub", default="")
 p.add_argument("--foot", default="", help="오른쪽 아래 문구(전화번호 등)")
 p.add_argument("--pos", default="50% 50%")
+p.add_argument("--font", choices=ROUND, default="jua", help="cover·ba·duo 글꼴")
 p.add_argument("--pos2", default="50% 50%", help="duo의 두 번째 사진 위치")
 p.add_argument("--zoom", type=float, default=1.0, help="표지 사진 확대")
 p.add_argument("--up", type=int, default=0, help="표지 사진을 위로 올릴 픽셀")
@@ -52,6 +58,12 @@ for name, weight in (("SemiBold", 600), ("ExtraBold", 800)):
         f.write_bytes(urllib.request.urlopen(FONT % name).read())
     faces += f"@font-face{{font-family:P;font-weight:{weight};src:url({f.as_uri()})}}"
 
+f = cache / (a.font + pathlib.Path(ROUND[a.font]).suffix)
+if not f.exists():
+    f.write_bytes(urllib.request.urlopen(ROUND[a.font]).read())
+rounded = f"@font-face{{font-family:R;src:url({f.as_uri()})}}"
+faces += rounded
+
 lines = "".join(
     f"<span{' class=hi' if l.startswith('*') else ''}>{html.escape(l.lstrip('*'))}</span>" for l in a.title.split("|")
 )
@@ -68,16 +80,16 @@ logo = f"<div class=logo>{b['logo']}</div>" if b["logo"] and a.kind == "cover" e
 
 doc = f"""<!doctype html><meta charset=utf-8><style>{faces}
 *{{box-sizing:border-box;margin:0}}
-body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:P;font-weight:600;word-break:keep-all;letter-spacing:-.02em;color:{b['fg']};background:rgb({b['rgb']})}}
+body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R,P;font-weight:400;word-break:keep-all;letter-spacing:-.02em;color:{b['fg']};background:rgb({b['rgb']})}}
 .bg{{position:absolute;top:{-a.up}px;left:calc((1080px - {1080 * a.zoom}px) * {float(a.pos.split('%')[0]) / 100});width:{1080 * a.zoom}px;height:{810 * a.zoom}px;object-fit:cover}}
 .fade{{position:absolute;inset:0;background:linear-gradient(to bottom,rgba({b['rgb']},.04) 0%,rgba({b['rgb']},.06) 32%,rgba({b['rgb']},.88) 52%,rgb({b['rgb']}) 64%)}}
 .txt{{position:absolute;left:60px;right:60px;bottom:112px}}
-.tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:36px;font-weight:800;padding:10px 22px;border-radius:10px;margin-bottom:20px}}
-h1{{font-size:{98 if a.kind == 'cover' else 84}px;font-weight:800;line-height:1.14;letter-spacing:-.04em}}
+.tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:37px;padding:10px 22px;border-radius:10px;margin-bottom:20px}}
+h1{{font-size:{106 if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:-.02em}}
 h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
 i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
 p{{font-size:41px}}
-.foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:18px;border-top:2px solid {b['fg']}40;display:flex;justify-content:space-between;font-size:33px;font-weight:800}}
+.foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:18px;border-top:2px solid {b['fg']}40;display:flex;justify-content:space-between;font-size:35px}}
 .logo{{position:absolute;left:40px;top:40px;background:#fff;padding:14px 20px;border-radius:12px}}.logo img{{display:block;width:290px}}
 .pair{{position:absolute;left:36px;right:36px;top:36px;display:flex;gap:18px}}
 .pair div{{position:relative;flex:1;height:525px;border-radius:24px;overflow:hidden}}
@@ -104,15 +116,11 @@ img{{position:absolute;inset:0;width:1080px;height:1080px;object-fit:cover;objec
 <img src="{src[0]}"><div class=dim></div><div class=c><b>{b['name']}</b>{lines}</div>"""
 
 if a.kind == "duo":
-    f = cache / "DoHyeon.ttf"
-    if not f.exists():
-        f.write_bytes(urllib.request.urlopen(
-            "https://raw.githubusercontent.com/google/fonts/main/ofl/dohyeon/DoHyeon-Regular.ttf").read())
     head = "서울·경기·인천 청소, <b>올바른</b>종합환경" if a.brand == "ab" else "종합청소대행사, <b>아이엠</b>클리닝"
     blue = "#0058A3" if a.brand == "ab" else "#1F4FB5"
     size = min(104, int(960 / max(1, sum(.92 if ord(c) > 255 else .4 for c in a.title))))
-    doc = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:D;src:url({f.as_uri()})}}
-*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;background:#fff;color:#0b0b0b;font-family:D;overflow:hidden}}
+    doc = f"""<!doctype html><meta charset=utf-8><style>{rounded}
+*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;background:#fff;color:#0b0b0b;font-family:R;overflow:hidden}}
 div{{position:absolute;left:50px;right:50px;white-space:nowrap}}b{{font-weight:400;color:{blue}}}
 .h{{top:22px;font-size:62px}}.r{{top:106px;height:10px;border:solid #111;border-width:3px 0}}
 .p{{top:140px;height:750px;display:flex;border:2px solid #111;gap:2px;background:#111}}.p img{{width:50%;flex:1;min-width:0;height:100%;object-fit:cover}}
