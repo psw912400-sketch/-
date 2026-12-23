@@ -15,7 +15,7 @@ from PIL import Image
 
 CHROME = "/opt/pw-browsers/chromium"
 FONT = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff2/Pretendard-%s.woff2"
-# 제목·업체명 글꼴. 기존 블로그 썸네일에 맞춰 올바른종합환경은 잘난체, 아이엠클리닝은 도현체가 기본
+# 제목·업체명 글꼴. 기본은 두 업체 모두 잘난체, 아이엠클리닝 사진 2장 틀(duo)만 도현체
 ROUND = {
     "jalnan": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff",
     "dohyeon": "https://raw.githubusercontent.com/google/fonts/main/ofl/dohyeon/DoHyeon-Regular.ttf",
@@ -40,7 +40,7 @@ p.add_argument("--title", required=True)
 p.add_argument("--sub", default="")
 p.add_argument("--foot", default="", help="오른쪽 아래 문구(전화번호 등)")
 p.add_argument("--pos", default="50% 50%")
-p.add_argument("--font", choices=ROUND, help="글꼴 (기본: ab는 jalnan, im은 dohyeon)")
+p.add_argument("--font", choices=ROUND, help="글꼴 (기본: jalnan, im의 duo만 dohyeon)")
 p.add_argument("--pos2", default="50% 50%", help="duo의 두 번째 사진 위치")
 p.add_argument("--zoom", type=float, default=1.0, help="표지 사진 확대")
 p.add_argument("--up", type=int, default=0, help="표지 사진을 위로 올릴 픽셀")
@@ -48,7 +48,7 @@ a = p.parse_args()
 if len(a.photos) != (2 if a.kind in ("ba", "duo") else 1):
     p.error("cover·bold는 사진 1장, ba·duo는 사진 2장이 필요합니다.")
 b = BRANDS[a.brand]
-a.font = a.font or ("jalnan" if a.brand == "ab" else "dohyeon")
+a.font = a.font or ("dohyeon" if a.kind == "duo" and a.brand != "ab" else "jalnan")
 # 원본처럼 잘난체는 자간을 좁히고, 도현체는 획을 살짝 굵게
 tight = {"jalnan": "-.065em", "dohyeon": "-.01em"}.get(a.font, "-.02em")
 thick = ".022em" if a.font == "dohyeon" else "0"
