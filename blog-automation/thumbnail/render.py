@@ -1,6 +1,6 @@
 """블로그 썸네일(1080x1080 정사각형 JPG) 생성.
 
-표지:      python3 render.py cover --brand ab 사진.jpg -o 출력.jpg --tag "에어컨 분해청소" --title "첫 줄|*강조 줄|셋째 줄" --sub "부제"
+표지:      python3 render.py cover --brand ab 사진.jpg -o 출력.jpg --title "첫 줄|*강조 줄|셋째 줄" --sub "부제" --foot "전화번호"
 전후 비교: python3 render.py ba --brand im 전.jpg 후.jpg -o 출력.jpg --tag "바닥 왁스" --title "제목" --sub "부제"
 
 굵은 글자:  python3 render.py bold --brand ab 사진.jpg -o 출력.jpg --title "첫 줄|*강조 줄"
@@ -75,7 +75,10 @@ lines = "".join(
     f"<span{' class=hi' if l.startswith('*') else ''}>{html.escape(l.lstrip('*'))}</span>" for l in a.title.split("|")
 )
 src = [pathlib.Path(x).resolve().as_uri() for x in a.photos]
-text = f"<div class=tag>{html.escape(a.tag)}</div><h1>{lines}</h1><i></i><p>{html.escape(a.sub)}</p>"
+# 로고가 있는 업체의 표지는 태그 자리에 로고를 넣고, 아래 업체명은 생략
+use_logo = bool(b["logo"]) and a.kind == "cover"
+tag = f"<div class=logo>{b['logo']}</div>" if use_logo else f"<div class=tag>{html.escape(a.tag)}</div>"
+text = f"{tag}<h1>{lines}</h1><i></i><p>{html.escape(a.sub)}</p>"
 if a.kind == "cover":
     main = f'<img class=bg src="{src[0]}"><div class=fade></div><div class=txt>{text}</div>'
 elif a.kind == "ba":
@@ -83,7 +86,7 @@ elif a.kind == "ba":
 <div><img src="{src[1]}"><em class=on>AFTER</em></div></div><div class=txt>{text}</div>"""
 else:
     main = ""
-logo = f"<div class=logo>{b['logo']}</div>" if b["logo"] and a.kind == "cover" else ""
+foot_name = "" if use_logo else b["name"]
 
 doc = f"""<!doctype html><meta charset=utf-8><style>{faces}
 *{{box-sizing:border-box;margin:0}}
@@ -97,13 +100,13 @@ h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
 i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
 p{{font-size:41px}}
 .foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:18px;border-top:2px solid {b['fg']}40;display:flex;justify-content:space-between;font-size:35px}}
-.logo{{position:absolute;left:40px;top:40px;background:#fff;padding:14px 20px;border-radius:12px}}.logo img{{display:block;width:290px}}
+.logo{{display:inline-block;background:#fff;padding:12px 20px;border-radius:12px;margin-bottom:20px}}.logo img{{display:block;width:300px}}
 .pair{{position:absolute;left:36px;right:36px;top:36px;display:flex;gap:18px}}
 .pair div{{position:relative;flex:1;height:525px;border-radius:24px;overflow:hidden}}
 .pair img{{width:100%;height:100%;object-fit:cover;object-position:{a.pos}}}
 em{{position:absolute;left:20px;top:20px;font:800 32px P;letter-spacing:0;color:#fff;background:#111;padding:8px 22px;border-radius:40px}}
 em.on{{background:{b['tag']};color:{b['tagfg']}}}
-</style>{main}{logo}<div class=foot><span>{b['name']}</span><span>{html.escape(a.foot)}</span></div>"""
+</style>{main}<div class=foot><span>{foot_name}</span><span>{html.escape(a.foot)}</span></div>"""
 
 if a.kind == "bold":
     name, hi = {"ab": ("#1F49C4", "#FFDB00")}.get(a.brand, ("#0B5CFF", "#7DB8FF"))
