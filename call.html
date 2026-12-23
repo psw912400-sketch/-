@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>전화 상담 | 올바른종합환경</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YND70V71SE"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YND70V71SE');
+</script>
+<style>
+  *{box-sizing:border-box;margin:0;}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:#F5F5F7;color:#1D1D1F;font-family:Pretendard,sans-serif;text-align:center;word-break:keep-all;}
+  main{width:100%;max-width:420px;}
+  img{width:240px;max-width:80%;height:auto;}
+  h1{margin:28px 0 8px;font-size:24px;letter-spacing:-.02em;}
+  p{color:#55555A;font-size:16px;line-height:1.6;}
+  .call{display:block;margin:28px 0 14px;padding:22px 16px;border-radius:14px;background:#173A63;color:#fff;font-size:24px;font-weight:800;text-decoration:none;}
+  .call small{display:block;margin-bottom:4px;color:#FFC933;font-size:15px;font-weight:600;}
+  .call:focus-visible{outline:3px solid #FFC933;outline-offset:3px;}
+  .home{color:#173A63;font-size:15px;}
+</style>
+</head>
+<body>
+<main>
+  <img src="/images/logo-horizontal.png" alt="올바른종합환경">
+  <h1>전화로 상담해드립니다</h1>
+  <p>에어컨 종류와 대수, 지역을 알려주시면<br>빠르게 안내해드리겠습니다.</p>
+  <a class="call" id="call" href="tel:010-4705-7970"><small>누르면 전화가 연결됩니다</small>010-4705-7970</a>
+  <a class="home" href="/">홈페이지 보기</a>
+</main>
+<script>
+  var call = document.getElementById('call');
+  call.addEventListener('click', function(){
+    gtag('event', 'phone_click', {'event_category': 'engagement', 'event_label': '블로그 배너'});
+  });
+  // 휴대폰에서는 전화 화면을 바로 띄웁니다. 막히는 앱에서는 위 버튼을 누르면 됩니다.
+  if (/Android|iPhone/i.test(navigator.userAgent)) { location.href = call.href; }
+</script>
+</body>
+</html>
