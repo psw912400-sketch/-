@@ -148,4 +148,4 @@ with tempfile.TemporaryDirectory() as d:
         [CHROME, "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
          "--window-size=1080,1200", "--force-device-scale-factor=3", "--virtual-time-budget=4000", f"--screenshot={d / 't.png'}", (d / "t.html").as_uri()],
         check=True, capture_output=True)
-    Image.open(d / "t.png").convert("RGB").crop((0, 0, 3240, 3240)).resize((1080, 1080), Image.LANCZOS).save(a.out, quality=92)
+    Image.open(d / "t.png").convert("RGB").crop((0, 0, 3240, 3240)).resize((1080, 1080), Image.LANCZOS).save(a.out, quality=86, optimize=True, progressive=True)
