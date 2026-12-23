@@ -17,6 +17,17 @@
 
     python3 blog-automation/thumbnail/render.py duo 사진1.jpg 사진2.jpg -o 출력.jpg --brand im --title "문정동 H비지니스파크 에어컨 클리닝"
 
+## 올바른종합환경 색상 조합 (samples/olbareun_colors/)
+1번 명령의 --brand 값만 바꿉니다.
+- ab: 파랑 바탕 + 노랑 강조 (기본)
+- ab-yellow: 노랑 바탕 + 파랑 글자
+- ab-white: 흰 바탕 + 파랑 글자
+- ab-white-yellow: 흰 바탕 + 파랑 글자 + 노랑 태그·밑줄
+- ab-sky: 파랑 바탕 + 하늘색 강조
+
+## 글씨 굵기
+잘난체 제목은 획을 깎아 얇게 표현합니다. --thin 1.8이 기본이고, 숫자가 클수록 얇으며 0이면 원래 굵기입니다.
+
 ## 사진 위치 조절
 - cover: --zoom 1.2(확대), --pos "0%"(가로 위치), --up 200(위로 올리기)
 - duo: --pos, --pos2 (예: "45% 50%")
