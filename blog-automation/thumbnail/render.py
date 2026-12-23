@@ -45,6 +45,7 @@ p.add_argument("--sub", default="")
 p.add_argument("--foot", default="", help="오른쪽 아래 문구(전화번호 등)")
 p.add_argument("--pos", default="50% 50%")
 p.add_argument("--font", choices=ROUND, help="글꼴 (기본: jalnan, im의 duo만 dohyeon)")
+p.add_argument("--scale", type=float, default=1.0, help="표지 글씨 크기 배율. 0.8이면 글씨가 작아지고 사진이 더 넓게 보임")
 p.add_argument("--thin", type=float, default=0, help="잘난체 제목 획을 깎는 정도(px). 0이면 원래 굵기, 얇게는 1.8")
 p.add_argument("--pos2", default="50% 50%", help="duo의 두 번째 사진 위치")
 p.add_argument("--zoom", type=float, default=1.0, help="표지 사진 확대")
@@ -55,6 +56,7 @@ if len(a.photos) != (2 if a.kind in ("ba", "duo") else 1):
 b = BRANDS[a.brand]
 a.font = a.font or ("dohyeon" if a.kind == "duo" and not a.brand.startswith("ab") else "jalnan")
 # 원본처럼 잘난체는 자간을 좁히고, 도현체는 획을 살짝 굵게
+drop = round((1 - a.scale) * 62)  # 글씨를 줄인 만큼 바탕색을 아래로 내려 사진을 넓게
 tight = {"jalnan": "-.065em", "dohyeon": "-.01em"}.get(a.font, "-.02em")
 thick = ".022em" if a.font == "dohyeon" else "0"
 tsize = {"jalnan": 100, "dohyeon": 118}.get(a.font, 106)
@@ -100,13 +102,13 @@ doc = f"""<!doctype html><meta charset=utf-8><style>{faces}
 *{{box-sizing:border-box;margin:0}}
 body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R,P;font-weight:400;word-break:keep-all;letter-spacing:-.02em;color:{b['fg']};background:rgb({b['rgb']})}}
 .bg{{position:absolute;top:{-a.up}px;left:calc((1080px - {1080 * a.zoom}px) * {float(a.pos.split('%')[0]) / 100});width:{1080 * a.zoom}px;height:{810 * a.zoom}px;object-fit:cover}}
-.fade{{position:absolute;inset:0;background:linear-gradient(to bottom,rgba({b['rgb']},.04) 0%,rgba({b['rgb']},.06) 32%,rgba({b['rgb']},.88) 52%,rgb({b['rgb']}) 64%)}}
+.fade{{position:absolute;inset:0;background:linear-gradient(to bottom,rgba({b['rgb']},.04) 0%,rgba({b['rgb']},.04) {32 + drop}%,rgba({b['rgb']},.88) {52 + drop}%,rgb({b['rgb']}) {64 + drop}%)}}
 .txt{{position:absolute;left:60px;right:60px;bottom:112px}}
-.tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:42px;padding:14px 24px 8px;border-radius:10px;margin-bottom:20px}}
-h1{{font-size:{tsize if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:{tight};-webkit-text-stroke:{thick} currentColor}}
+.tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:{42 * a.scale:.0f}px;padding:{14 * a.scale:.0f}px {24 * a.scale:.0f}px {8 * a.scale:.0f}px;border-radius:10px;margin-bottom:20px}}
+h1{{font-size:{tsize * a.scale if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:{tight};-webkit-text-stroke:{thick} currentColor}}
 h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
 i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
-p{{font-size:41px;line-height:1.36}}
+p{{font-size:{41 * max(a.scale, .86):.0f}px;line-height:1.36}}
 .foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:20px;display:flex;justify-content:space-between;font-size:35px}}
 .pair{{position:absolute;left:36px;right:36px;top:36px;display:flex;gap:18px}}
 .pair div{{position:relative;flex:1;height:525px;border-radius:24px;overflow:hidden}}
