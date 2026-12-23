@@ -1,0 +1,26 @@
+{
+  "post_id": "AB-01_20261223_001",
+  "version": 1,
+  "brand": "올바른종합환경",
+  "channel_id": "AB-01",
+  "blog_id": "pink123bird",
+  "post_type": "guide",
+  "title": "사무실 에어컨 분해 청소 전에 확인할 것, 시스템 에어컨·FCU·매립덕트 차이",
+  "body_file": "post.md",
+  "photo_map_file": "photo_map.csv",
+  "category": null,
+  "tags": [],
+  "contact": {"phone": null, "consultation_url": null},
+  "requested_publish_at": null,
+  "approval_status": "pending",
+  "approved_version": null,
+  "unresolved_items": [
+    "연락처: 홈페이지(index.html)에 010-4705-7970이 있으나 게시용 연락처로 사용자 확인 필요",
+    "네이버 톡톡 링크 미확인",
+    "FCU·매립덕트 분해 범위 설명이 실제 시공 방식과 일치하는지 사용자 확인 필요",
+    "실제 사진 없음 (사진 없이 게시할지 사용자 결정 필요)",
+    "카테고리·태그·게시 시각 미정"
+  ],
+  "publish_status": "not_started",
+  "published_url": null
+}
