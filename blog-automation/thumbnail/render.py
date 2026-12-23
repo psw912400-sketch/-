@@ -1,5 +1,14 @@
-"""블로그 썸네일(1080x1080 JPG) 생성.
-사용: python3 render.py 사진 출력.jpg --style a|b --title "윗줄|아랫줄" --sub "부제" [--pos "50% 40%"] [--zoom 1.0]
+"""블로그 썸네일(1080x1080 정사각형 JPG) 생성.
+
+표지:      python3 render.py cover --brand ab 사진.jpg -o 출력.jpg --tag "에어컨 분해청소" --title "첫 줄|*강조 줄|셋째 줄" --sub "부제"
+전후 비교: python3 render.py ba --brand im 전.jpg 후.jpg -o 출력.jpg --tag "바닥 왁스" --title "제목" --sub "부제"
+
+굵은 글자:  python3 render.py bold --brand ab 사진.jpg -o 출력.jpg --title "첫 줄|*강조 줄"
+사진 2장:   python3 render.py duo --brand im 1.jpg 2.jpg -o 출력.jpg --title "한 줄 제목"
+
+--brand: ab(올바른종합환경, 파랑·노랑) / im(아이엠클리닝, 흰·파·검) / im-dark(아이엠클리닝, 검정 바탕)
+제목은 | 로 줄을 나누고, 강조할 줄 앞에 * 를 붙입니다. --pos 로 사진 위치를 조절합니다.
+전후 비교에는 같은 현장, 같은 부위의 사진만 사용하세요.
 """
 import argparse, html, pathlib, subprocess, tempfile, urllib.request
 from PIL import Image
@@ -7,43 +16,115 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME = "/opt/pw-browsers/chromium"
 FONT = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff2/Pretendard-%s.woff2"
+LOGO = f'<img src="{(ROOT / "images/logo-horizontal.png").as_uri()}">'
 
-p = argparse.ArgumentParser()
-p.add_argument("photo"); p.add_argument("out")
-p.add_argument("--style", choices="ab", default="a")
-p.add_argument("--title", required=True); p.add_argument("--sub", default="")
-p.add_argument("--pos", default="50% 50%"); p.add_argument("--zoom", type=float, default=1.0)
+# rgb: 바탕색, fg: 글자, hi: 강조 줄, tag/tagfg: 태그
+BRANDS = {
+    "ab": dict(rgb="0,72,140", fg="#fff", hi="#FFDB00", tag="#FFDB00", tagfg="#003E78", name="올바른종합환경", logo=LOGO),
+    "im": dict(rgb="255,255,255", fg="#111", hi="#0B5CFF", tag="#0B5CFF", tagfg="#fff", name="아이엠클리닝", logo=""),
+    "im-dark": dict(rgb="10,12,18", fg="#fff", hi="#4C9BFF", tag="#0B5CFF", tagfg="#fff", name="아이엠클리닝", logo=""),
+}
+
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+p.add_argument("kind", choices=["cover", "ba", "bold", "duo"])
+p.add_argument("photos", nargs="+")
+p.add_argument("-o", "--out", required=True)
+p.add_argument("--brand", choices=BRANDS, required=True)
+p.add_argument("--tag", default="")
+p.add_argument("--title", required=True)
+p.add_argument("--sub", default="")
+p.add_argument("--foot", default="", help="오른쪽 아래 문구(전화번호 등)")
+p.add_argument("--pos", default="50% 50%")
+p.add_argument("--pos2", default="50% 50%", help="duo의 두 번째 사진 위치")
+p.add_argument("--zoom", type=float, default=1.0, help="표지 사진 확대")
+p.add_argument("--up", type=int, default=0, help="표지 사진을 위로 올릴 픽셀")
 a = p.parse_args()
+if len(a.photos) != (2 if a.kind in ("ba", "duo") else 1):
+    p.error("cover·bold는 사진 1장, ba·duo는 사진 2장이 필요합니다.")
+b = BRANDS[a.brand]
 
-cache = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts"; cache.mkdir(exist_ok=True)
-for w in ("SemiBold", "ExtraBold"):
-    f = cache / f"{w}.woff2"
+cache = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts"
+cache.mkdir(exist_ok=True)
+faces = ""
+for name, weight in (("SemiBold", 600), ("ExtraBold", 800)):
+    f = cache / f"{name}.woff2"
     if not f.exists():
-        f.write_bytes(urllib.request.urlopen(FONT % w).read())
+        f.write_bytes(urllib.request.urlopen(FONT % name).read())
+    faces += f"@font-face{{font-family:P;font-weight:{weight};src:url({f.as_uri()})}}"
 
-CSS = {
- "a": """.ph{top:0;height:624px}.box{top:624px;height:456px;background:#0F2A4A;color:#fff;border-top:12px solid #FFC933;padding:32px 56px 0}
-h1 b{color:#FFC933}.logo{top:36px;left:36px}""",
- "b": """.box{top:0;height:440px;background:#FFC933;color:#0F2A4A;padding:30px 56px 0}.ph{top:440px;height:640px}
-.logo{bottom:36px;left:36px}""",
-}[a.style]
-l1, _, l2 = a.title.partition("|")
-doc = f"""<!doctype html><meta charset=utf-8><style>
-@font-face{{font-family:P;font-weight:600;src:url({(cache/'SemiBold.woff2').as_uri()})}}
-@font-face{{font-family:P;font-weight:800;src:url({(cache/'ExtraBold.woff2').as_uri()})}}
-*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:P;word-break:keep-all}}
-.ph,.box{{position:absolute;left:0;width:1080px;overflow:hidden}}
-.ph img{{width:100%;height:100%;object-fit:cover;object-position:{a.pos};transform:scale({a.zoom});transform-origin:{a.pos}}}
-h1{{font-size:134px;font-weight:800;line-height:1.14;letter-spacing:-.035em}}h1 b{{font-weight:800}}
-p{{font-size:50px;font-weight:600;letter-spacing:-.02em;margin-top:14px}}
-.logo{{position:absolute;background:#fff;padding:16px 24px;border-radius:10px}}.logo img{{display:block;width:330px}}
-{CSS}</style>
-<div class=ph><img src="{pathlib.Path(a.photo).resolve().as_uri()}"></div>
-<div class=box><h1>{html.escape(l1)}<br><b>{html.escape(l2)}</b></h1><p>{html.escape(a.sub)}</p></div>
-<div class=logo><img src="{(ROOT/'images/logo-horizontal.png').as_uri()}"></div>"""
+lines = "".join(
+    f"<span{' class=hi' if l.startswith('*') else ''}>{html.escape(l.lstrip('*'))}</span>" for l in a.title.split("|")
+)
+src = [pathlib.Path(x).resolve().as_uri() for x in a.photos]
+text = f"<div class=tag>{html.escape(a.tag)}</div><h1>{lines}</h1><i></i><p>{html.escape(a.sub)}</p>"
+if a.kind == "cover":
+    main = f'<img class=bg src="{src[0]}"><div class=fade></div><div class=txt>{text}</div>'
+elif a.kind == "ba":
+    main = f"""<div class=pair><div><img src="{src[0]}"><em>BEFORE</em></div>
+<div><img src="{src[1]}"><em class=on>AFTER</em></div></div><div class=txt>{text}</div>"""
+else:
+    main = ""
+logo = f"<div class=logo>{b['logo']}</div>" if b["logo"] and a.kind == "cover" else ""
+
+doc = f"""<!doctype html><meta charset=utf-8><style>{faces}
+*{{box-sizing:border-box;margin:0}}
+body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:P;font-weight:600;word-break:keep-all;letter-spacing:-.02em;color:{b['fg']};background:rgb({b['rgb']})}}
+.bg{{position:absolute;top:{-a.up}px;left:calc((1080px - {1080 * a.zoom}px) * {float(a.pos.split('%')[0]) / 100});width:{1080 * a.zoom}px;height:{810 * a.zoom}px;object-fit:cover}}
+.fade{{position:absolute;inset:0;background:linear-gradient(to bottom,rgba({b['rgb']},.04) 0%,rgba({b['rgb']},.06) 32%,rgba({b['rgb']},.88) 52%,rgb({b['rgb']}) 64%)}}
+.txt{{position:absolute;left:60px;right:60px;bottom:112px}}
+.tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:36px;font-weight:800;padding:10px 22px;border-radius:10px;margin-bottom:20px}}
+h1{{font-size:{98 if a.kind == 'cover' else 84}px;font-weight:800;line-height:1.14;letter-spacing:-.04em}}
+h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
+i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
+p{{font-size:41px}}
+.foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:18px;border-top:2px solid {b['fg']}40;display:flex;justify-content:space-between;font-size:33px;font-weight:800}}
+.logo{{position:absolute;left:40px;top:40px;background:#fff;padding:14px 20px;border-radius:12px}}.logo img{{display:block;width:290px}}
+.pair{{position:absolute;left:36px;right:36px;top:36px;display:flex;gap:18px}}
+.pair div{{position:relative;flex:1;height:525px;border-radius:24px;overflow:hidden}}
+.pair img{{width:100%;height:100%;object-fit:cover;object-position:{a.pos}}}
+em{{position:absolute;left:20px;top:20px;font:800 32px P;letter-spacing:0;color:#fff;background:#111;padding:8px 22px;border-radius:40px}}
+em.on{{background:{b['tag']};color:{b['tagfg']}}}
+</style>{main}{logo}<div class=foot><span>{b['name']}</span><span>{html.escape(a.foot)}</span></div>"""
+
+if a.kind == "bold":
+    f = cache / "BlackHanSans.ttf"
+    if not f.exists():
+        f.write_bytes(urllib.request.urlopen(
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf").read())
+    name, hi = {"ab": ("#0058A3", "#FFDB00")}.get(a.brand, ("#0B5CFF", "#7DB8FF"))
+    longest = max(sum(.78 if ord(c) > 255 else .42 for c in l.lstrip("*")) for l in a.title.split("|"))
+    size = min(150, int(940 / longest))  # 가장 긴 줄이 좌우 여백 안에 들어오도록
+    doc = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:B;src:url({f.as_uri()})}}
+*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:B;text-align:center}}
+img{{position:absolute;inset:0;width:1080px;height:1080px;object-fit:cover;object-position:{a.pos}}}
+.dim{{position:absolute;inset:0;background:rgba(0,0,0,.42)}}
+.c{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px}}
+.c *{{display:block;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:20px #111;color:#fff;font-size:{size}px;line-height:1.12}}
+.c .hi{{color:{hi}}}.c b{{font-weight:400;font-size:112px;color:{name};-webkit-text-stroke-color:#fff}}</style>
+<img src="{src[0]}"><div class=dim></div><div class=c><b>{b['name']}</b>{lines}</div>"""
+
+if a.kind == "duo":
+    f = cache / "DoHyeon.ttf"
+    if not f.exists():
+        f.write_bytes(urllib.request.urlopen(
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/dohyeon/DoHyeon-Regular.ttf").read())
+    head = "서울·경기·인천 청소, <b>올바른</b>종합환경" if a.brand == "ab" else "종합청소대행사, <b>아이엠</b>클리닝"
+    blue = "#0058A3" if a.brand == "ab" else "#1F4FB5"
+    size = min(104, int(960 / max(1, sum(.92 if ord(c) > 255 else .4 for c in a.title))))
+    doc = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:D;src:url({f.as_uri()})}}
+*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;background:#fff;color:#0b0b0b;font-family:D;overflow:hidden}}
+div{{position:absolute;left:50px;right:50px;white-space:nowrap}}b{{font-weight:400;color:{blue}}}
+.h{{top:22px;font-size:62px}}.r{{top:106px;height:10px;border:solid #111;border-width:3px 0}}
+.p{{top:140px;height:750px;display:flex;border:2px solid #111;gap:2px;background:#111}}.p img{{width:50%;flex:1;min-width:0;height:100%;object-fit:cover}}
+.l{{top:914px;height:3px;background:#111}}.t{{top:917px;height:163px;display:flex;align-items:center;font-size:{size}px}}</style>
+<div class=h>{head}</div><div class=r></div><div class=p><img src="{src[0]}" style="object-position:{a.pos}"><img src="{src[1]}" style="object-position:{a.pos2}"></div>
+<div class=l></div><div class=t>{html.escape(a.title)}</div>"""
+
 with tempfile.TemporaryDirectory() as d:
-    d = pathlib.Path(d); (d/"t.html").write_text(doc, encoding="utf8")
-    subprocess.run([CHROME, "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
-        "--window-size=1080,1200", "--virtual-time-budget=4000", f"--screenshot={d/'t.png'}", (d/"t.html").as_uri()],
+    d = pathlib.Path(d)
+    (d / "t.html").write_text(doc, encoding="utf8")
+    subprocess.run(
+        [CHROME, "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
+         "--window-size=1080,1200", "--virtual-time-budget=4000", f"--screenshot={d / 't.png'}", (d / "t.html").as_uri()],
         check=True, capture_output=True)
-    Image.open(d/"t.png").convert("RGB").crop((0, 0, 1080, 1080)).save(a.out, quality=92)
+    Image.open(d / "t.png").convert("RGB").crop((0, 0, 1080, 1080)).save(a.out, quality=92)
