@@ -16,8 +16,10 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME = "/opt/pw-browsers/chromium"
 FONT = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff2/Pretendard-%s.woff2"
-# 제목·업체명에 쓰는 둥근 글꼴 (모두 OFL)
+# 제목·업체명 글꼴. 기존 블로그 썸네일에 맞춰 올바른종합환경은 잘난체, 아이엠클리닝은 도현체가 기본
 ROUND = {
+    "jalnan": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff",
+    "dohyeon": "https://raw.githubusercontent.com/google/fonts/main/ofl/dohyeon/DoHyeon-Regular.ttf",
     "jua": "https://raw.githubusercontent.com/google/fonts/main/ofl/jua/Jua-Regular.ttf",
     "nanum": "https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundEB.woff2",
 }
@@ -40,7 +42,7 @@ p.add_argument("--title", required=True)
 p.add_argument("--sub", default="")
 p.add_argument("--foot", default="", help="오른쪽 아래 문구(전화번호 등)")
 p.add_argument("--pos", default="50% 50%")
-p.add_argument("--font", choices=ROUND, default="jua", help="cover·ba·duo 글꼴")
+p.add_argument("--font", choices=ROUND, help="글꼴 (기본: ab는 jalnan, im은 dohyeon)")
 p.add_argument("--pos2", default="50% 50%", help="duo의 두 번째 사진 위치")
 p.add_argument("--zoom", type=float, default=1.0, help="표지 사진 확대")
 p.add_argument("--up", type=int, default=0, help="표지 사진을 위로 올릴 픽셀")
@@ -48,6 +50,11 @@ a = p.parse_args()
 if len(a.photos) != (2 if a.kind in ("ba", "duo") else 1):
     p.error("cover·bold는 사진 1장, ba·duo는 사진 2장이 필요합니다.")
 b = BRANDS[a.brand]
+a.font = a.font or ("jalnan" if a.brand == "ab" else "dohyeon")
+# 원본처럼 잘난체는 자간을 좁히고, 도현체는 획을 살짝 굵게
+tight = {"jalnan": "-.065em", "dohyeon": "-.01em"}.get(a.font, "-.02em")
+thick = ".022em" if a.font == "dohyeon" else "0"
+tsize = {"jalnan": 100, "dohyeon": 118}.get(a.font, 106)
 
 cache = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts"
 cache.mkdir(exist_ok=True)
@@ -85,7 +92,7 @@ body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R
 .fade{{position:absolute;inset:0;background:linear-gradient(to bottom,rgba({b['rgb']},.04) 0%,rgba({b['rgb']},.06) 32%,rgba({b['rgb']},.88) 52%,rgb({b['rgb']}) 64%)}}
 .txt{{position:absolute;left:60px;right:60px;bottom:112px}}
 .tag{{display:inline-block;background:{b['tag']};color:{b['tagfg']};font-size:37px;padding:10px 22px;border-radius:10px;margin-bottom:20px}}
-h1{{font-size:{106 if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:-.02em}}
+h1{{font-size:{tsize if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:{tight};-webkit-text-stroke:{thick} currentColor}}
 h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
 i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
 p{{font-size:41px}}
@@ -99,15 +106,11 @@ em.on{{background:{b['tag']};color:{b['tagfg']}}}
 </style>{main}{logo}<div class=foot><span>{b['name']}</span><span>{html.escape(a.foot)}</span></div>"""
 
 if a.kind == "bold":
-    f = cache / "BlackHanSans.ttf"
-    if not f.exists():
-        f.write_bytes(urllib.request.urlopen(
-            "https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf").read())
-    name, hi = {"ab": ("#0058A3", "#FFDB00")}.get(a.brand, ("#0B5CFF", "#7DB8FF"))
-    longest = max(sum(.78 if ord(c) > 255 else .42 for c in l.lstrip("*")) for l in a.title.split("|"))
+    name, hi = {"ab": ("#1F49C4", "#FFDB00")}.get(a.brand, ("#0B5CFF", "#7DB8FF"))
+    longest = max(sum(.9 if ord(c) > 255 else .3 for c in l.lstrip("*")) for l in a.title.split("|"))
     size = min(150, int(940 / longest))  # 가장 긴 줄이 좌우 여백 안에 들어오도록
-    doc = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:B;src:url({f.as_uri()})}}
-*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:B;text-align:center}}
+    doc = f"""<!doctype html><meta charset=utf-8><style>{rounded}
+*{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R;letter-spacing:{tight};text-align:center}}
 img{{position:absolute;inset:0;width:1080px;height:1080px;object-fit:cover;object-position:{a.pos}}}
 .dim{{position:absolute;inset:0;background:rgba(0,0,0,.42)}}
 .c{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px}}
@@ -121,7 +124,7 @@ if a.kind == "duo":
     size = min(104, int(960 / max(1, sum(.92 if ord(c) > 255 else .4 for c in a.title))))
     doc = f"""<!doctype html><meta charset=utf-8><style>{rounded}
 *{{box-sizing:border-box;margin:0}}body{{width:1080px;height:1080px;position:relative;background:#fff;color:#0b0b0b;font-family:R;overflow:hidden}}
-div{{position:absolute;left:50px;right:50px;white-space:nowrap}}b{{font-weight:400;color:{blue}}}
+div{{position:absolute;left:50px;right:50px;white-space:nowrap;letter-spacing:{tight};-webkit-text-stroke:{thick} currentColor}}b{{font-weight:400;color:{blue}}}
 .h{{top:22px;font-size:62px}}.r{{top:106px;height:10px;border:solid #111;border-width:3px 0}}
 .p{{top:140px;height:750px;display:flex;border:2px solid #111;gap:2px;background:#111}}.p img{{width:50%;flex:1;min-width:0;height:100%;object-fit:cover}}
 .l{{top:914px;height:3px;background:#111}}.t{{top:917px;height:163px;display:flex;align-items:center;font-size:{size}px}}</style>
