@@ -7,7 +7,7 @@
 사진 2장:   python3 render.py duo --brand im 1.jpg 2.jpg -o 출력.jpg --title "한 줄 제목"
 
 --brand: ab(올바른종합환경, 파랑·노랑) / im(아이엠클리닝, 흰·파·검) / im-dark(아이엠클리닝, 검정 바탕)
-제목은 | 로 줄을 나누고, 강조할 줄 앞에 * 를 붙입니다. --pos 로 사진 위치를 조절합니다.
+제목은 | 로 줄을 나누고, 강조할 줄 앞에 * 를 붙입니다. 부제도 | 로 줄을 나눌 수 있습니다. --pos 로 사진 위치를 조절합니다.
 전후 비교에는 같은 현장, 같은 부위의 사진만 사용하세요.
 """
 import argparse, html, pathlib, subprocess, tempfile, urllib.request
@@ -80,7 +80,7 @@ lines = "".join(
 src = [pathlib.Path(x).resolve().as_uri() for x in a.photos]
 # 태그를 비우면 업체명을 태그에 넣고, 아래 업체명은 생략
 tag = f"<div class=tag><b>{html.escape(a.tag or b['name'])}</b></div>"
-text = f"{tag}<h1>{lines}</h1><i></i><p>{html.escape(a.sub)}</p>"
+text = f"{tag}<h1>{lines}</h1><i></i><p>{html.escape(a.sub).replace('|', '<br>')}</p>"
 if a.kind == "cover":
     main = f'<img class=bg src="{src[0]}"><div class=fade></div><div class=txt>{text}</div>'
 elif a.kind == "ba":
@@ -106,7 +106,7 @@ body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R
 h1{{font-size:{tsize if a.kind == 'cover' else 84}px;font-weight:400;line-height:1.14;letter-spacing:{tight};-webkit-text-stroke:{thick} currentColor}}
 h1 span{{display:block;white-space:nowrap}}.hi{{color:{b['hi']}}}
 i{{display:block;width:84px;height:9px;background:{b['hi']};margin:20px 0 14px}}
-p{{font-size:41px}}
+p{{font-size:41px;line-height:1.36}}
 .foot{{position:absolute;left:60px;right:60px;bottom:36px;padding-top:20px;display:flex;justify-content:space-between;font-size:35px}}
 .pair{{position:absolute;left:36px;right:36px;top:36px;display:flex;gap:18px}}
 .pair div{{position:relative;flex:1;height:525px;border-radius:24px;overflow:hidden}}
