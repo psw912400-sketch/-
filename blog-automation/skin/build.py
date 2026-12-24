@@ -73,7 +73,7 @@ b,h1{{font-weight:400}}
 <img class=logo src="{IMG}/logo-horizontal.png">
 <div class=hero><div class=grid>{grid(596, 500, 14, 16, False)}</div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
 <h1>보이지 않는 곳까지<br>올바르게 청소합니다</h1><p>에어컨 분해세척부터 바닥 왁스, 카페트 청소까지<br>서울·경기·인천 현장에서 직접 작업합니다.</p>
-<div class=tags><span>건물위생관리업 정식 등록</span></div><div class=marks>{marks}</div></div></div>
+<div class=tags><span>건물위생관리업 · 소독업 정식 등록</span></div><div class=marks>{marks}</div></div></div>
 <div class=low></div>{cards}
 <div class="bar tel"><span>전화 상담</span><b>010-4705-7970</b></div><div class="bar kakao">카카오톡 상담</div><div class="bar quote">견적 문의</div>"""
 cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden}}
