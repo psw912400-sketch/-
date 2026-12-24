@@ -82,8 +82,9 @@ def shot(doc, name, w, h):
 
 
 shot(page, "PC_배경.jpg", W, H)
-low = [HOME + "#contact"] * 3 + ["https://pf.kakao.com/_xoYxjIT", HOME + "#contact"]
-for n, ((t, _, url), url2) in enumerate(zip(CARDS, low), 1):
+# 견적 문의 영역의 id는 booking (contact는 문의서 입력칸이라 이동하지 않음). 전화 링크는 새 창을 열지 않음
+low = [("tel:010-4705-7970", "전화 상담 010-4705-7970")] * 3 + [("https://pf.kakao.com/_xoYxjIT", "카카오톡 상담"), (HOME + "#booking", "견적 문의")]
+for n, ((t, _, url), (url2, t2)) in enumerate(zip(CARDS, low), 1):
     a = f'  <area shape="rect" coords="0,0,170,154" href="{url}" target="_blank" alt="{t}">\n'
-    a += f'  <area shape="rect" coords="0,174,170,260" href="{url2}" target="_blank" alt="상담">\n'
+    a += f'  <area shape="rect" coords="0,174,170,260" href="{url2}"{"" if url2.startswith("tel:") else ' target="_blank"'} alt="{t2}">\n'
     (OUT / f"위젯{n}.txt").write_text(f'<img src="{BLANK}" width="170" height="283" usemap="#Map{n}" border="0">\n<map name="Map{n}" id="Map{n}">\n{a}</map>\n', encoding="utf8")
