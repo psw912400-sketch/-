@@ -9,6 +9,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = pathlib.Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 IMG = (ROOT / "images").as_uri()
+MARK = (ROOT / "blog-automation/skin/marks").as_uri()
 BLOG = "https://blog.naver.com/PostList.naver?blogId=pink123bird&amp;from=postList&amp;categoryNo="
 HOME = "https://www.xn--289ak5vi3bkzp61czz1a2pb.com/"
 BLANK = "https://postfiles.pstatic.net/MjAxOTA1MjBfMTEz/MDAxNTU4MzA4NDc4NTg0.wx1K44NggC0_d8-8fLWDeQ5ZOF7FrgZBHi1_7bBT9hAg.h6ZJ3EObz8Drp1-dQkpH7MEcdebAzAKpA0yKewCbhLwg.PNG.pink123bird/%EB%A0%88%EC%9D%B4%EC%96%B4.png?type=w966"
@@ -43,8 +44,8 @@ def grid(w, h, gap, r, label=True, photos=PHOTOS):
         for i, (t, p, z, x, y) in enumerate(photos))
 
 
-# 로고는 원본 그대로 사용 (색 변경 금지). 높이는 눈으로 보기에 비슷하게 맞춤
-marks = "".join(f'<i><img src="{IMG}/badge-{n}.png" style="height:{h}px"></i>' for n, h in (("womenbiz", 44), ("narajangter", 46), ("s2b", 36)))
+# 남색 바탕용 로고: 마크는 원래 색, 글자만 흰색 (S2B는 전체 흰색)
+marks = "".join(f'<i><img src="{MARK}/{n}_white.png" style="height:{h}px"></i>' for n, h in (("womenbiz", 44), ("narajangter", 46), ("s2b", 36)))
 FONT = '@font-face{font-family:J;src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff")}*{box-sizing:border-box;margin:0}'
 page = f"""<!doctype html><meta charset=utf-8><style>{FONT}
 body{{width:{W}px;height:{H}px;position:relative;overflow:hidden;background:#fff;font-family:J;font-weight:400;letter-spacing:-.045em;color:#0B2545}}
@@ -60,7 +61,7 @@ b,h1{{font-weight:400}}
 .txt h1{{margin:14px 0 18px;font-size:56px;line-height:1.24}}
 .txt p{{font-size:20px;letter-spacing:-.02em;line-height:1.6;opacity:.94}}
 .tags{{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;width:340px}}.tags span{{border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:11px 17px 7px;font-size:17px;letter-spacing:-.02em;}}
-.marks{{display:flex;gap:10px;margin-top:12px}}.marks i{{width:162px;height:58px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center}}.marks img{{position:static;width:auto}}
+.marks{{display:flex;gap:10px;margin-top:12px}}.marks i{{width:162px;height:58px;border:1.5px solid rgba(255,255,255,.45);border-radius:12px;display:flex;align-items:center;justify-content:center}}.marks img{{position:static;width:auto}}
 .low{{left:0;top:620px;width:{W}px;height:{H - 620}px;background:#F2F6FB}}
 .card{{top:{TOP - 22}px;width:170px;height:176px;background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(7,59,115,.12);text-align:center}}
 .card svg{{left:57px;top:34px;width:56px;height:56px;fill:none;stroke:#0058A3;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}}
