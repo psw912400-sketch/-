@@ -27,37 +27,54 @@ CARDS = [("에어컨 청소", "ac", BLOG + "28"), ("바닥 왁스", "wax", BLOG 
 cards = "".join(
     f'<div class=card style="left:{x}px"><svg viewBox="0 0 24 24">{ICON[i]}</svg><b>{t}</b></div>'
     for x, (t, i, _) in zip(COLS, CARDS))
-FONT = '@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css");*{box-sizing:border-box;margin:0}'
+# 4분할 사진: (이름, 파일, 확대 폭 %, 가로 위치 %, 세로 위치 %)
+PHOTOS = [("에어컨", "ac-covering", 150, 32, 42), ("바닥 왁스", "office-floor", 135, 78, 62),
+          ("카페트", "carpet-wand", 150, 62, 74), ("학교", "school-lobby", 170, 72, 46)]
+
+
+COVER = [("", "ac-covering", 165, 30, 30), ("", "office-floor", 185, 76, 78), ("", "carpet-wand", 190, 62, 82), ("", "school-lobby", 190, 78, 45)]
+
+
+def grid(w, h, gap, r, label=True, photos=PHOTOS):
+    tw, th = (w - gap) / 2, (h - gap) / 2
+    return "".join(
+        f'<div style="left:{i % 2 * (tw + gap)}px;top:{i // 2 * (th + gap)}px;width:{tw}px;height:{th}px;border-radius:{r}px;'
+        f'background:url({IMG}/{p}.jpg) {x}% {y}%/{z}% auto">' + (f"<em>{t}</em>" if label else "") + "</div>"
+        for i, (t, p, z, x, y) in enumerate(photos))
+
+
+FONT = '@font-face{font-family:J;src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff")}*{box-sizing:border-box;margin:0}'
 page = f"""<!doctype html><meta charset=utf-8><style>{FONT}
-body{{width:{W}px;height:{H}px;position:relative;overflow:hidden;background:#fff;font-family:Pretendard;letter-spacing:-.03em;color:#0B2545}}
+body{{width:{W}px;height:{H}px;position:relative;overflow:hidden;background:#fff;font-family:J;font-weight:400;letter-spacing:-.045em;color:#0B2545}}
 div,img,svg{{position:absolute}}
 .logo{{left:1400px;top:8px;width:200px}}
 .hero{{left:0;top:76px;width:{W}px;height:544px;background:#073B73;overflow:hidden}}
-.hero img{{left:1330px;top:-215px;width:1670px}}
-.shade{{inset:0;background:linear-gradient(90deg,#073B73 0 1330px,rgba(7,59,115,.86) 1520px,rgba(7,59,115,.2) 1880px,rgba(7,59,115,.05) 2200px)}}
-.txt{{left:1025px;top:92px;width:760px;color:#fff}}
+.grid{{left:1560px;top:22px;width:596px;height:500px}}.grid div{{overflow:hidden}}
+.grid em{{position:absolute;left:12px;top:12px;font-style:normal;font-size:19px;color:#003E78;background:#FFDB00;border-radius:7px;padding:8px 13px 4px}}
+b,h1{{font-weight:400}}
+.txt{{left:1025px;top:84px;width:515px;color:#fff}}
 .txt>*{{position:static}}
-.txt small{{display:block;font-size:22px;font-weight:600;color:#FFDB00;letter-spacing:-.01em}}
-.txt h1{{margin:14px 0 18px;font-size:62px;font-weight:800;line-height:1.24}}
-.txt p{{font-size:22px;line-height:1.6;opacity:.94}}
-.tags{{display:flex;gap:10px;margin-top:30px}}.tags span{{border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:9px 18px;font-size:18px;font-weight:600}}
+.txt small{{display:block;font-size:22px;color:#FFDB00;letter-spacing:-.01em}}
+.txt h1{{margin:14px 0 18px;font-size:56px;line-height:1.24}}
+.txt p{{font-size:20px;letter-spacing:-.02em;line-height:1.6;opacity:.94}}
+.tags{{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;width:340px}}.tags span{{border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:11px 17px 7px;font-size:17px;letter-spacing:-.02em;}}
 .low{{left:0;top:620px;width:{W}px;height:{H - 620}px;background:#F2F6FB}}
 .card{{top:{TOP - 22}px;width:170px;height:176px;background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(7,59,115,.12);text-align:center}}
 .card svg{{left:57px;top:34px;width:56px;height:56px;fill:none;stroke:#0058A3;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}}
-.card b{{position:absolute;left:0;right:0;top:112px;font-size:22px;font-weight:700}}
-.bar{{top:851px;height:86px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:16px;font-weight:700;font-size:22px}}
-.tel{{left:{COLS[0]}px;width:{COLS[2] + 170 - COLS[0]}px;background:#073B73;color:#fff}}.tel span{{font-size:21px;font-weight:600}}.tel b{{font-size:36px;font-weight:800;color:#FFDB00;letter-spacing:0}}
+.card b{{position:absolute;left:0;right:0;top:114px;font-size:23px}}
+.bar{{top:851px;height:86px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:22px}}
+.tel{{left:{COLS[0]}px;width:{COLS[2] + 170 - COLS[0]}px;background:#073B73;color:#fff}}.tel span{{font-size:21px;}}.tel b{{font-size:36px;color:#FFDB00;letter-spacing:-.02em}}
 .kakao{{left:{COLS[3]}px;width:170px;background:#FEE500;color:#191600}}.quote{{left:{COLS[4]}px;width:170px;background:#0068C9;color:#fff}}
 </style>
 <img class=logo src="{IMG}/logo-horizontal.png">
-<div class=hero><img src="{IMG}/ac-covering.jpg"><div class=shade></div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
+<div class=hero><div class=grid>{grid(596, 500, 14, 16)}</div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
 <h1>보이지 않는 곳까지<br>올바르게 청소합니다</h1><p>에어컨 분해세척부터 바닥 왁스, 카페트 청소까지<br>서울·경기·인천 현장에서 직접 작업합니다.</p>
 <div class=tags><span>건물위생관리업 등록</span><span>여성기업</span><span>나라장터</span><span>학교장터 S2B</span></div></div></div>
 <div class=low></div>{cards}
 <div class="bar tel"><span>전화 상담</span><b>010-4705-7970</b></div><div class="bar kakao">카카오톡 상담</div><div class="bar quote">견적 문의</div>"""
 cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden}}
-img{{position:absolute;height:1200px;left:-175px}}div{{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,59,115,.12),rgba(7,59,115,.2) 45%,rgba(5,40,80,.88))}}</style>
-<img src="{IMG}/ac-covering.jpg"><div></div>"""
+div{{position:absolute}}.d{{inset:0;background:linear-gradient(180deg,rgba(5,40,80,.05) 40%,rgba(5,40,80,.62))}}</style>
+{grid(1200, 1200, 8, 0, False, COVER)}<div class=d></div>"""
 
 
 def shot(doc, name, w, h):
