@@ -30,18 +30,20 @@ cards = "".join(
     for x, (t, i, _) in zip(COLS, CARDS))
 # 4분할 사진: (이름, 파일, 확대 폭 %, 가로 위치 %, 세로 위치 %)
 PHOTOS = [("에어컨", "ac-covering", 150, 32, 42), ("바닥 왁스", "office-floor", 135, 78, 62),
-          ("카페트", "carpet-wand", 150, 62, 74), ("학교", "school-lobby", 170, 72, 46)]
+          ("카페트", "carpet-wand", 150, 62, 74), ("학교", "../blog-automation/skin/school-classroom", 118, 60, 30)]
 
 
-COVER = [("", "ac-covering", 165, 30, 30), ("", "office-floor", 185, 76, 78), ("", "carpet-wand", 190, 62, 82), ("", "school-lobby", 190, 78, 45)]
+# 휴대폰 커버(1200x1200): 네이버가 위 130px에 메뉴, 470px 아래에 이름과 버튼을 겹치고 좌우 56px씩 잘라 보여줌
+COVER = [("ac-covering", 215, 38, 44), ("office-floor", 215, 60, 88), ("carpet-wand", 235, 66, 88),
+         ("../blog-automation/skin/school-classroom", 235, 84, 30)]
 
 
-def grid(w, h, gap, r, label=True, photos=PHOTOS):
+def grid(w, h, gap, r, label=True):
     tw, th = (w - gap) / 2, (h - gap) / 2
     return "".join(
         f'<div style="left:{i % 2 * (tw + gap)}px;top:{i // 2 * (th + gap)}px;width:{tw}px;height:{th}px;border-radius:{r}px;'
         f'background:url({IMG}/{p}.jpg) {x}% {y}%/{z}% auto">' + (f"<em>{t}</em>" if label else "") + "</div>"
-        for i, (t, p, z, x, y) in enumerate(photos))
+        for i, (t, p, z, x, y) in enumerate(PHOTOS))
 
 
 # 남색 바탕용 로고: 마크는 원래 색, 글자만 흰색 (S2B는 전체 흰색)
@@ -76,9 +78,10 @@ b,h1{{font-weight:400}}
 <div class=tags><span>건물위생관리업 · 소독업 정식 등록</span></div><div class=marks>{marks}</div></div></div>
 <div class=low></div>{cards}
 <div class="bar tel"><span>전화 상담</span><b>010-4705-7970</b></div><div class="bar kakao">카카오톡 상담</div><div class="bar quote">견적 문의</div>"""
-cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden}}
-div{{position:absolute}}.d{{inset:0;background:linear-gradient(180deg,rgba(5,40,80,.05) 40%,rgba(5,40,80,.62))}}</style>
-{grid(1200, 1200, 8, 0, False, COVER)}<div class=d></div>"""
+# 작은 휴대폰은 가운데 900px만 보이므로 그 안에 배치. 네이버가 커버를 어둡게 덮으므로 미리 밝게 보정
+tiles = "".join(f'<div style="left:{150 + i * 228}px;top:144px;width:216px;height:264px;border-radius:26px;filter:brightness(1.4);background:url({IMG}/{p}.jpg) {x}% {y}%/{z}% auto"></div>'
+                for i, (p, z, x, y) in enumerate(COVER))
+cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden;background:#0C5CB4}}div{{position:absolute}}</style>{tiles}"""
 
 
 def shot(doc, name, w, h):
