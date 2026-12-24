@@ -1,4 +1,4 @@
-"""pink123bird 블로그 스킨 생성: PC 배경, 위젯 코드 5개, 모바일 커버. 사용: python3 build.py 출력폴더
+"""pink123bird 블로그 스킨 생성: PC 배경, 위젯 코드 5개. 휴대폰 커버는 cover.py. 사용: python3 build.py 출력폴더
 
 좌표는 현재 레이아웃 실측값(1920 화면): 위젯 5칸 x=485,671,857,1043,1229, 폭 170, y=677~960.
 배경은 가운데 정렬되므로 가운데(1500)를 기준으로 배치한다.
@@ -31,11 +31,6 @@ cards = "".join(
 # 4분할 사진: (이름, 파일, 확대 폭 %, 가로 위치 %, 세로 위치 %)
 PHOTOS = [("에어컨", "ac-covering", 150, 32, 42), ("바닥 왁스", "office-floor", 135, 78, 62),
           ("카페트", "carpet-wand", 150, 62, 74), ("학교", "../blog-automation/skin/school-classroom", 118, 60, 30)]
-
-
-# 휴대폰 커버(1200x1200): 네이버가 위 130px에 메뉴, 470px 아래에 이름과 버튼을 겹치고 좌우 56px씩 잘라 보여줌
-COVER = [("ac-covering", 215, 38, 44), ("office-floor", 215, 60, 88), ("carpet-wand", 235, 66, 88),
-         ("../blog-automation/skin/school-classroom", 235, 84, 30)]
 
 
 def grid(w, h, gap, r, label=True):
@@ -78,12 +73,6 @@ b,h1{{font-weight:400}}
 <div class=tags><span>건물위생관리업 · 소독업 정식 등록</span></div><div class=marks>{marks}</div></div></div>
 <div class=low></div>{cards}
 <div class="bar tel"><span>전화 상담</span><b>010-4705-7970</b></div><div class="bar kakao">카카오톡 상담</div><div class="bar quote">견적 문의</div>"""
-# 작은 휴대폰은 가운데 900px만 보이므로 그 안에 배치. 네이버가 커버를 어둡게 덮으므로 미리 밝게 보정
-tiles = "".join(f'<div style="left:{150 + i * 228}px;top:144px;width:216px;height:264px;border-radius:26px;filter:brightness(1.4);background:url({IMG}/{p}.jpg) {x}% {y}%/{z}% auto"></div>'
-                for i, (p, z, x, y) in enumerate(COVER))
-cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden;background:#0C5CB4}}div{{position:absolute}}</style>{tiles}"""
-
-
 def shot(doc, name, w, h):
     f = OUT / "_t.html"; f.write_text(doc, encoding="utf8"); png = OUT / "_t.png"
     subprocess.run(["/opt/pw-browsers/chromium", "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
@@ -93,7 +82,6 @@ def shot(doc, name, w, h):
 
 
 shot(page, "PC_배경.jpg", W, H)
-shot(cover, "모바일_커버.jpg", 1200, 1200)
 low = [HOME + "#contact"] * 3 + ["https://pf.kakao.com/_xoYxjIT", HOME + "#contact"]
 for n, ((t, _, url), url2) in enumerate(zip(CARDS, low), 1):
     a = f'  <area shape="rect" coords="0,0,170,154" href="{url}" target="_blank" alt="{t}">\n'
