@@ -67,7 +67,7 @@ b,h1{{font-weight:400}}
 .kakao{{left:{COLS[3]}px;width:170px;background:#FEE500;color:#191600}}.quote{{left:{COLS[4]}px;width:170px;background:#0068C9;color:#fff}}
 </style>
 <img class=logo src="{IMG}/logo-horizontal.png">
-<div class=hero><div class=grid>{grid(596, 500, 14, 16)}</div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
+<div class=hero><div class=grid>{grid(596, 500, 14, 16, False)}</div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
 <h1>보이지 않는 곳까지<br>올바르게 청소합니다</h1><p>에어컨 분해세척부터 바닥 왁스, 카페트 청소까지<br>서울·경기·인천 현장에서 직접 작업합니다.</p>
 <div class=tags><span>건물위생관리업 등록</span><span>여성기업</span><span>나라장터</span><span>학교장터 S2B</span></div></div></div>
 <div class=low></div>{cards}
