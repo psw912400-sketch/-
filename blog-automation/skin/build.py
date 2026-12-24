@@ -43,6 +43,8 @@ def grid(w, h, gap, r, label=True, photos=PHOTOS):
         for i, (t, p, z, x, y) in enumerate(photos))
 
 
+# 로고는 원본 그대로 사용 (색 변경 금지). 높이는 눈으로 보기에 비슷하게 맞춤
+marks = "".join(f'<i><img src="{IMG}/badge-{n}.png" style="height:{h}px"></i>' for n, h in (("womenbiz", 44), ("narajangter", 46), ("s2b", 36)))
 FONT = '@font-face{font-family:J;src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff")}*{box-sizing:border-box;margin:0}'
 page = f"""<!doctype html><meta charset=utf-8><style>{FONT}
 body{{width:{W}px;height:{H}px;position:relative;overflow:hidden;background:#fff;font-family:J;font-weight:400;letter-spacing:-.045em;color:#0B2545}}
@@ -58,6 +60,7 @@ b,h1{{font-weight:400}}
 .txt h1{{margin:14px 0 18px;font-size:56px;line-height:1.24}}
 .txt p{{font-size:20px;letter-spacing:-.02em;line-height:1.6;opacity:.94}}
 .tags{{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;width:340px}}.tags span{{border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:11px 17px 7px;font-size:17px;letter-spacing:-.02em;}}
+.marks{{display:flex;gap:10px;margin-top:12px}}.marks i{{width:162px;height:58px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center}}.marks img{{position:static;width:auto}}
 .low{{left:0;top:620px;width:{W}px;height:{H - 620}px;background:#F2F6FB}}
 .card{{top:{TOP - 22}px;width:170px;height:176px;background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(7,59,115,.12);text-align:center}}
 .card svg{{left:57px;top:34px;width:56px;height:56px;fill:none;stroke:#0058A3;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}}
@@ -69,7 +72,7 @@ b,h1{{font-weight:400}}
 <img class=logo src="{IMG}/logo-horizontal.png">
 <div class=hero><div class=grid>{grid(596, 500, 14, 16, False)}</div><div class=txt><small>사무실 · 학교 · 관공서 청소 전문</small>
 <h1>보이지 않는 곳까지<br>올바르게 청소합니다</h1><p>에어컨 분해세척부터 바닥 왁스, 카페트 청소까지<br>서울·경기·인천 현장에서 직접 작업합니다.</p>
-<div class=tags><span>건물위생관리업 등록</span><span>여성기업</span><span>나라장터</span><span>학교장터 S2B</span></div></div></div>
+<div class=tags><span>건물위생관리업 정식 등록</span></div><div class=marks>{marks}</div></div></div>
 <div class=low></div>{cards}
 <div class="bar tel"><span>전화 상담</span><b>010-4705-7970</b></div><div class="bar kakao">카카오톡 상담</div><div class="bar quote">견적 문의</div>"""
 cover = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}body{{width:1200px;height:1200px;position:relative;overflow:hidden}}
