@@ -15,7 +15,7 @@ def width(s):
 bad = 0
 for f in sys.argv[1:]:
     for n, line in enumerate(open(f, encoding="utf-8-sig"), 1):
-        t = re.sub(r"\*\*|==", "", line.rstrip())
+        t = re.sub(r"\*\*|==(?:[파초]\|)?", "", line.rstrip())
         if not t or t[0] in "[#":
             continue
         head = t.startswith("■ ")

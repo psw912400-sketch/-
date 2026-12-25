@@ -40,7 +40,7 @@ def exact(p):  # 본문에 있는 줄바꿈 그대로 옮긴다
     if len(f) != 1: err.append(f"본문에서 {len(f)}번 나옴: {p}")
     return f[0] if f else p
 def lst(ps): return "\n\n".join(f"{i}.\n```\n{exact(p)}\n```" for i, p in enumerate(ps, 1)) or "없음"
-H, BO, Y = sec("굵은 소제목"), sec("굵게"), sec("굵게 + 연한 노란 배경")
+H, BO, Y, HB, HG = (sec(x) for x in ("굵은 소제목", "굵게", "굵게 + 연한 노란 배경", "굵게 + 연한 파란 배경", "굵게 + 연한 초록 배경"))
 wr("편집지시서.md", f"""# 편집지시서 · {m['brand']} 블로그 (전달 형식 v4)
 
 아래 문구는 본문에 한 번씩만 나옵니다. 상자 안 줄바꿈도 본문과 같습니다.
@@ -51,8 +51,15 @@ wr("편집지시서.md", f"""# 편집지시서 · {m['brand']} 블로그 (전달
 ## 2. 굵게
 {lst(BO)}
 
-## 3. 굵게 + 연한 노란 배경
+## 3. 굵게 + 형광펜 (글씨는 검정)
+### 연한 노란 배경 (#fff8b2)
 {lst(Y)}
+
+### 연한 파란 배경 (#d6eaff)
+{lst(HB)}
+
+### 연한 초록 배경 (#d9f5d6)
+{lst(HG)}
 
 ## 4. 빈 줄 규칙
 | 위치 | 빈 줄 |
@@ -156,4 +163,4 @@ z = f"{base}/{T}.zip"
 with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
     for d, _, fs in os.walk(P):
         for x in sorted(fs): f.write(os.path.join(d, x), os.path.join(T, os.path.relpath(os.path.join(d, x), P)))
-print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 {len(Y)}")
+print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 노랑 {len(Y)} 파랑 {len(HB)} 초록 {len(HG)}")
