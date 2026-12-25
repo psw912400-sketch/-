@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""완성된 패키지를 네이버 업로드 담당(Antigravity) 전달 형식으로 정리하고 검사한다.
+
+사용법: make_handoff.py 패키지폴더 --category 카테고리 [--scope 작업범위] [--note 주의사항 ...]
+- handoff.md, 편집지시서.md, 플레이스_새소식.txt를 전달 형식으로 다시 쓴다
+- 원본사진 폴더는 패키지 옆의 <이름>_원본사진 폴더로 옮긴다
+- 하나라도 맞지 않으면 ZIP을 만들지 않고 끝낸다
+"""
+import argparse, json, os, re, shutil, sys
+BR = {"아이엠클리닝": ("psw2322", "010-7795-2322", "올바른종합환경", "010-4705-7970", "1310352893"),
+      "올바른종합환경": ("pink123bird", "010-4705-7970", "아이엠클리닝", "010-7795-2322", "1871666364")}
+a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("--category", required=True)
+a.add_argument("--scope", default="신규 임시저장"); a.add_argument("--note", action="append", default=[])
+a = a.parse_args(); P = os.path.abspath(a.dir); N = os.path.basename(P); base = os.path.dirname(P)
+def rd(f): return open(f"{P}/{f}", encoding="utf-8-sig").read()
+def wr(f, s): open(f"{P}/{f}", "w", encoding="utf8").write(s.strip() + "\n")
+m = json.loads(rd("manifest.json")); blog, tel, other, otel, place = BR[m["brand"]]; err = []
+old = rd("편집지시서.md")
+if "전달 형식 v4" in old: sys.exit("이미 정리된 패키지입니다")
+txt, htm = rd("붙여넣기용.txt"), rd("붙여넣기용.html"); imgs = sorted(os.listdir(P + "/images"))
+nums = {f[:2]: f for f in imgs if f != "00_thumbnail.jpg"}
+if "00_thumbnail.jpg" not in imgs: err.append("썸네일 없음")
+for n, s in (("txt", txt), ("html", htm)):
+    if re.findall(r"\[사진 (\d\d)\]", s) != sorted(nums) or len(nums) != len(imgs) - 1:
+        err.append(f"{n}: 사진 표식과 images 파일이 1:1이 아님")
+if m["blog_id"] != blog or m["banner_link"] != "tel:" + tel: err.append("manifest 블로그/전화가 업체와 다름")
+if otel in txt + htm: err.append("다른 업체 전화번호가 섞임")
+if not txt.startswith(m["title"]): err.append("txt 첫 줄이 제목과 다름")
+if f'href="tel:{tel}"' not in htm: err.append("앞쪽 전화 링크 없음")
+banner = nums[max(nums)]
+if "배너" not in banner: err.append("마지막 사진이 배너가 아님")
+
+def sec(h):
+    r = re.search(rf"^## {re.escape(h)}\n(.*?)(?=^## |\Z)", old, re.M | re.S)
+    return re.findall(r"^- (.+)$", r[1], re.M) if r else []
+def exact(p):  # 본문에 있는 줄바꿈 그대로 옮긴다
+    f = re.findall(r"\s+".join(map(re.escape, p.split())), txt)
+    if len(f) != 1: err.append(f"본문에서 {len(f)}번 나옴: {p}")
+    return f[0] if f else p
+def lst(ps): return "\n\n".join(f"{i}.\n```\n{exact(p)}\n```" for i, p in enumerate(ps, 1)) or "없음"
+H, BO, Y = sec("굵은 소제목"), sec("굵게"), sec("굵게 + 연한 노란 배경")
+wr("편집지시서.md", f"""# 편집지시서 · {m['brand']} 블로그 (전달 형식 v4)
+
+아래 문구는 본문에 한 번씩만 나옵니다. 상자 안 줄바꿈도 본문과 같습니다.
+
+## 1. 굵게 (소제목)
+{lst(H)}
+
+## 2. 굵게
+{lst(BO)}
+
+## 3. 굵게 + 연한 노란 배경
+{lst(Y)}
+
+## 4. 빈 줄 규칙
+| 위치 | 빈 줄 |
+|---|---|
+| 썸네일과 첫 문장 사이 | 0줄 |
+| 사진과 바로 아래 설명 사이 | 0줄 |
+| 설명이 끝난 뒤 다음 사진 또는 소제목 앞 | 3~4줄 |
+| 소제목 아래 | 1줄 |
+| 설명 없이 이어지는 사진 사이 | 1줄 |
+
+본문은 가운데 정렬입니다. 저장 전에 모바일 화면으로 확인합니다.
+
+## 5. 전화 링크 (2곳)
+| 위치 | 대상 | 링크 |
+|---|---|---|
+| 글 앞쪽, 인사말 아래 | `☎ {tel}` 글자 | `tel:{tel}` |
+| 글 맨 아래, 태그 위 | `images/{banner}` 그림 | `tel:{tel}` |
+
+## 6. 사진
+- 사진 설명은 사진 안에 이미 들어 있습니다. 사진 아래에 캡션을 다시 쓰지 않습니다.
+- 사진을 자르거나 돌리지 않고, 로고도 추가하지 않습니다.
+""")
+rows = "\n".join(f"| [사진 {k}] | images/{v} |" for k, v in sorted(nums.items()))
+notes = "".join(f"- {x}\n" for x in a.note)
+news = os.path.exists(P + "/플레이스_새소식.txt")
+wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
+
+## 1. 작업 정보
+| 항목 | 내용 |
+|---|---|
+| 업체명 | {m['brand']} |
+| 대상 블로그 | https://blog.naver.com/{blog} |
+| 제목 | {m['title']} |
+| 카테고리 | {a.category} |
+| 작업 범위 | {a.scope} |
+| 완료 상태 | **임시저장까지만. 발행 금지** |
+| 전화번호 | {tel} |
+| 전화 링크 | tel:{tel} (앞쪽 번호, 맨 아래 배너) |
+| 썸네일(대표 사진) | images/00_thumbnail.jpg |
+| 배너 | images/{banner} |
+| 태그 | {txt.strip().splitlines()[-1]} |
+
+## 2. 작업 순서
+1. 로그인된 계정이 위 블로그인지 확인합니다. 다르면 멈추고 알립니다.
+2. 임시저장 목록에서 같은 글이 있는지 먼저 확인합니다. 있으면 새로 만들지 않고 그 글을 고칩니다.
+3. 제목과 카테고리를 넣고, 맨 위에 썸네일을 넣어 대표 사진으로 지정합니다.
+4. `붙여넣기용.html`의 본문을 넣습니다. 서식이 깨지면 `붙여넣기용.txt`를 쓰고 `편집지시서.md`대로 꾸밉니다.
+5. `[사진 01]` 표식 자리에 아래 표의 파일을 넣고 표식 글자는 지웁니다.
+6. 전화 링크 2곳을 겁니다.
+7. 임시저장한 뒤 다시 열어 사진 수, 순서, 링크, 남은 표식이 없는지 확인합니다.
+
+## 3. 사진 표식과 파일
+| 본문 표식 | 파일 |
+|---|---|
+{rows}
+
+## 4. 주의사항
+- 발행, 예약 발행, 기존 글 삭제는 하지 않습니다. 발행은 사용자가 승인한 뒤에만 합니다.
+- 같은 글을 임시저장으로 두 번 만들지 않습니다.
+- {other}의 전화번호, 배너, 문구를 섞지 않습니다.
+- 제목과 본문을 바꾸거나 늘리지 않습니다. 고칠 점이 보이면 고치지 말고 알려줍니다.
+- 로그인, 인증번호, 보안문자는 사용자가 직접 처리합니다. 비밀번호를 묻거나 저장하지 않습니다.
+{notes}
+## 5. 끝난 뒤 알려줄 내용
+임시저장 여부, 넣은 사진 수, 전화 링크 2곳 확인 여부, 넣지 못했거나 달라진 부분
+""" + ("""
+## 6. 플레이스 새소식은 별도 작업
+`플레이스_새소식.txt`는 스마트플레이스용입니다. 블로그 본문에 넣지 않습니다. 블로그 글이 발행된 뒤 따로 요청받았을 때만 작업합니다.
+""" if news else ""))
+if news:
+    s = rd("플레이스_새소식.txt")
+    t, b, pic = (re.search(rf"^\[{h}\]\n(.*?)(?=^\[|\Z)", s, re.M | re.S)[1].strip() for h in ("제목", "본문", "사진"))
+    b = b.replace("(여기에 발행한 블로그 글 주소를 넣어주세요)", "{발행한 블로그 글 주소}")
+    fs = "\n".join("images/" + nums[n] for n in re.findall(r"\d\d", pic))
+    wr("플레이스_새소식.txt", f"""※ 플레이스용 원고입니다. 블로그에는 넣지 않습니다.
+업체: {m['brand']} (https://m.place.naver.com/place/{place})
+작업 시점: 블로그 글이 발행된 뒤, 등록 전 사용자 승인 필요
+실제로 넣을 내용은 아래 제목, 본문, 사진뿐입니다.
+
+[제목]
+{t}
+
+[본문]
+{b}
+
+[사진]
+{fs}""")
+wr("manifest.json", json.dumps({**m, "category": a.category, "scope": a.scope, "handoff_format": 4}, ensure_ascii=False, indent=2))
+if re.search(r"chatgpt|사이드패널|chrome|크롬", "".join(rd(f) for f in os.listdir(P) if os.path.isfile(f"{P}/{f}")), re.I): err.append("특정 도구 전용 문구가 남아 있음")
+if err: sys.exit("전달 불가\n- " + "\n- ".join(err))
+if os.path.isdir(P + "/원본사진"): shutil.move(P + "/원본사진", f"{base}/{N}_원본사진")
+z = shutil.make_archive(P, "zip", base, N)
+print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 {len(Y)}")
