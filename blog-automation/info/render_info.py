@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "photos"
 from optimize import encode
 cfg, src, out = json.load(open(sys.argv[1], encoding="utf8")), pathlib.Path(sys.argv[2]), sys.argv[3]
 TH = {"ab": dict(main="#00488C", hi="#FFDB00", bg="#EEF4FA", name="올바른종합환경"),
-      "im": dict(main="#111111", hi="#4C9BFF", bg="#F2F4F7", name="아이엠클리닝")}[cfg["brand"]]
+      "im": dict(main="#0B57E3", hi="#CFE6FF", bg="#EEF5FF", name="아이엠클리닝")}[cfg["brand"]]
 cache = pathlib.Path(tempfile.gettempdir()) / "blog-fonts"; cache.mkdir(exist_ok=True)
 def font(n, u):
     p = cache / n
