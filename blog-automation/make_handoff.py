@@ -26,7 +26,8 @@ for n, s in (("txt", txt), ("html", htm)):
 if m["blog_id"] != blog or m["banner_link"] != "tel:" + tel: err.append("manifest 블로그/전화가 업체와 다름")
 if otel in txt + htm: err.append("다른 업체 전화번호가 섞임")
 if not txt.startswith(m["title"]): err.append("txt 첫 줄이 제목과 다름")
-if f'href="tel:{tel}"' not in htm: err.append("앞쪽 전화 링크 없음")
+info = m.get("post_type") == "info"  # 정보 글은 앞쪽 전화번호 없이 배너만 쓴다
+if not info and f'href="tel:{tel}"' not in htm: err.append("앞쪽 전화 링크 없음")
 banner = nums[max(nums)]
 if "배너" not in banner: err.append("마지막 사진이 배너가 아님")
 
@@ -34,7 +35,7 @@ def sec(h):
     r = re.search(rf"^## {re.escape(h)}\n(.*?)(?=^## |\Z)", old, re.M | re.S)
     return re.findall(r"^- (.+)$", r[1], re.M) if r else []
 def exact(p):  # 본문에 있는 줄바꿈 그대로 옮긴다
-    f = re.findall(r"\s+".join(map(re.escape, p.split())), txt)
+    f = re.findall(r"\s+".join(map(re.escape, p.split())), txt.split("\n", 1)[1])  # 제목 줄은 빼고 센다
     if len(f) != 1: err.append(f"본문에서 {len(f)}번 나옴: {p}")
     return f[0] if f else p
 def lst(ps): return "\n\n".join(f"{i}.\n```\n{exact(p)}\n```" for i, p in enumerate(ps, 1)) or "없음"
@@ -63,11 +64,10 @@ wr("편집지시서.md", f"""# 편집지시서 · {m['brand']} 블로그 (전달
 
 본문은 가운데 정렬입니다. 저장 전에 모바일 화면으로 확인합니다.
 
-## 5. 전화 링크 (2곳)
+## 5. 전화 링크 ({1 if info else 2}곳)
 | 위치 | 대상 | 링크 |
 |---|---|---|
-| 글 앞쪽, 인사말 아래 | `☎ {tel}` 글자 | `tel:{tel}` |
-| 글 맨 아래, 태그 위 | `images/{banner}` 그림 | `tel:{tel}` |
+{"" if info else f"| 글 앞쪽, 인사말 아래 | `☎ {tel}` 글자 | `tel:{tel}` |{chr(10)}"}| 글 맨 아래, 태그 위 | `images/{banner}` 그림 | `tel:{tel}` |
 
 ## 6. 사진
 - 사진 설명은 사진 안에 이미 들어 있습니다. 사진 아래에 캡션을 다시 쓰지 않습니다.
@@ -88,7 +88,7 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 | 작업 범위 | {a.scope} |
 | 완료 상태 | **임시저장까지만. 발행 금지** |
 | 전화번호 | {tel} |
-| 전화 링크 | tel:{tel} (앞쪽 번호, 맨 아래 배너) |
+| 전화 링크 | tel:{tel} ({"맨 아래 배너만" if info else "앞쪽 번호, 맨 아래 배너"}) |
 | 썸네일(대표 사진) | images/00_thumbnail.jpg |
 | 배너 | images/{banner} |
 | 태그 | {txt.strip().splitlines()[-1]} |
@@ -99,7 +99,7 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 3. 제목과 카테고리를 넣고, 맨 위에 썸네일을 넣어 대표 사진으로 지정합니다.
 4. `붙여넣기용.html`의 본문을 넣습니다. 서식이 깨지면 `붙여넣기용.txt`를 쓰고 `편집지시서.md`대로 꾸밉니다.
 5. `[사진 01]` 표식 자리에 아래 표의 파일을 넣고 표식 글자는 지웁니다.
-6. 전화 링크 2곳을 겁니다.
+6. 전화 링크 {1 if info else 2}곳을 겁니다.
 7. 임시저장한 뒤 다시 열어 사진 수, 순서, 링크, 남은 표식이 없는지 확인합니다.
 
 ## 3. 사진 표식과 파일
@@ -115,7 +115,7 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 - 로그인, 인증번호, 보안문자는 사용자가 직접 처리합니다. 비밀번호를 묻거나 저장하지 않습니다.
 {notes}
 ## 5. 끝난 뒤 알려줄 내용
-임시저장 여부, 넣은 사진 수, 전화 링크 2곳 확인 여부, 넣지 못했거나 달라진 부분
+임시저장 여부, 넣은 사진 수, 전화 링크 {1 if info else 2}곳 확인 여부, 넣지 못했거나 달라진 부분
 """ + ("""
 ## 6. 플레이스 새소식은 별도 작업
 `플레이스_새소식.txt`는 스마트플레이스용입니다. 블로그 본문에 넣지 않습니다. 블로그 글이 발행된 뒤 따로 요청받았을 때만 작업합니다.
