@@ -4,12 +4,12 @@ caption(im, "물받이판 세척 전", pos="tl"|"tr"|"bl", logo="ab"|"im"|None)
 이미 로고가 찍힌 사진, 썸네일, 문의 배너에는 logo를 넣지 않습니다.
 """
 import pathlib, tempfile, urllib.request
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FONT = "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff"
 LOGOS = {"ab": ROOT / "images/logo-horizontal.png",
-         "im": ROOT / "blog-automation/banners/imcleaning_mark.png"}  # 배너의 업체명 글자. 로고 원본을 받으면 교체
+         "im": ROOT / "blog-automation/banners/imcleaning_logo.png"}  # psw2322 예전 사진에 찍혀 있던 IMA 로고
 
 
 def font(size):
@@ -47,5 +47,8 @@ def caption(im, text="", pos="tl", logo=None):
     if logo:
         g = Image.open(LOGOS[logo]).convert("RGBA")
         g = g.resize((round(w * .13), round(w * .13 * g.height / g.width)), Image.LANCZOS)
-        layer.alpha_composite(g, (w - m - g.width, h - m - g.height))
+        x, y, p = w - m - g.width, h - m - g.height, round(w * .008)
+        if logo == "im" and ImageStat.Stat(im.crop((x, y, x + g.width, y + g.height)).convert("L")).mean[0] < 125:
+            d.rounded_rectangle([x - p, y - p, x + g.width + p, y + g.height + p], p, fill=(255, 255, 255, 225))  # 어두운 사진에서 검은 글자가 묻히지 않게
+        layer.alpha_composite(g, (x, y))
     return Image.alpha_composite(im, layer).convert("RGB")
