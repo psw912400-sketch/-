@@ -6,7 +6,7 @@
 - 원본사진 폴더는 패키지 옆의 <이름>_원본사진 폴더로 옮긴다
 - 하나라도 맞지 않으면 ZIP을 만들지 않고 끝낸다
 """
-import argparse, json, os, re, shutil, sys, zipfile
+import argparse, json, os, re, shutil, subprocess, sys, zipfile
 BR = {"아이엠클리닝": ("psw2322", "010-7795-2322", "올바른종합환경", "010-4705-7970", "1310352893"),
       "올바른종합환경": ("pink123bird", "010-4705-7970", "아이엠클리닝", "010-7795-2322", "1871666364")}
 ADDR = {"아이엠클리닝": "서울 송파구 가락로 171", "올바른종합환경": "경기 광명시 일직로99번길 28"}  # 플레이스 주소
@@ -163,4 +163,8 @@ z = f"{base}/{T}.zip"
 with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
     for d, _, fs in os.walk(P):
         for x in sorted(fs): f.write(os.path.join(d, x), os.path.join(T, os.path.relpath(os.path.join(d, x), P)))
+# 촬영정보(GPS 포함)가 남은 ZIP은 전달하지 않는다
+if subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos/check_metadata.py"), z]).returncode:
+    os.remove(z)
+    sys.exit("전달 불가\n- 사진에 메타데이터가 남아 있어 ZIP을 지웠습니다")
 print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 노랑 {len(Y)} 파랑 {len(HB)} 초록 {len(HG)}")
