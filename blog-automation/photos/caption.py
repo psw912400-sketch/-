@@ -1,6 +1,6 @@
 """게시용 사진에 짧은 설명(왼쪽 위 기본)과 업체 로고(오른쪽 아래)를 넣습니다. 원본은 바꾸지 않습니다.
 
-caption(im, "물받이판 세척 전", pos="tl"|"tr"|"bl", logo="ab"|None)
+caption(im, "물받이판 세척 전", pos="tl"|"tr"|"bl", logo="ab"|"im"|None)
 이미 로고가 찍힌 사진, 썸네일, 문의 배너에는 logo를 넣지 않습니다.
 """
 import pathlib, tempfile, urllib.request
@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FONT = "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff"
-LOGOS = {"ab": ROOT / "images/logo-horizontal.png"}  # 아이엠클리닝 로고는 원본을 받으면 추가
+LOGOS = {"ab": ROOT / "images/logo-horizontal.png",
+         "im": ROOT / "blog-automation/banners/imcleaning_mark.png"}  # 배너의 업체명 글자. 로고 원본을 받으면 교체
 
 
 def font(size):
@@ -20,6 +21,8 @@ def font(size):
 
 
 def caption(im, text="", pos="tl", logo=None):
+    if text and logo and pos == "br":
+        raise ValueError("설명과 로고가 오른쪽 아래에서 겹칩니다. pos를 tl, tr, bl 중에서 고르세요")
     im = im.convert("RGBA")
     w, h = im.size
     m = round(w * .025)
