@@ -6,7 +6,7 @@
 - 원본사진 폴더는 패키지 옆의 <이름>_원본사진 폴더로 옮긴다
 - 하나라도 맞지 않으면 ZIP을 만들지 않고 끝낸다
 """
-import argparse, json, os, re, shutil, sys
+import argparse, json, os, re, shutil, sys, zipfile
 BR = {"아이엠클리닝": ("psw2322", "010-7795-2322", "올바른종합환경", "010-4705-7970", "1310352893"),
       "올바른종합환경": ("pink123bird", "010-4705-7970", "아이엠클리닝", "010-7795-2322", "1871666364")}
 a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("--category", required=True)
@@ -142,5 +142,10 @@ wr("manifest.json", json.dumps({**m, "category": a.category, "scope": a.scope, "
 if re.search(r"chatgpt|사이드패널|chrome|크롬", "".join(rd(f) for f in os.listdir(P) if os.path.isfile(f"{P}/{f}")), re.I): err.append("특정 도구 전용 문구가 남아 있음")
 if err: sys.exit("전달 불가\n- " + "\n- ".join(err))
 if os.path.isdir(P + "/원본사진"): shutil.move(P + "/원본사진", f"{base}/{N}_원본사진")
-z = shutil.make_archive(P, "zip", base, N)
+# ZIP과 그 안의 폴더 이름은 사용자가 알아보기 쉽게 글 제목으로 한다(고친 판은 뒤에 _v2처럼 붙임)
+T = re.sub(r'[\\/:*?"<>|]', "", m["title"]).strip() + (f"_v{m['version']}" if m["version"] > 1 else "")
+z = f"{base}/{T}.zip"
+with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
+    for d, _, fs in os.walk(P):
+        for x in sorted(fs): f.write(os.path.join(d, x), os.path.join(T, os.path.relpath(os.path.join(d, x), P)))
 print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 {len(Y)}")
