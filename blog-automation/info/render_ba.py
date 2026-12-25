@@ -11,9 +11,11 @@ def half(f, c, text, lg):
     im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
     im = im.crop([round(float(v) * s) for v, s in zip(c.split(","), im.size * 2)])
     im = ImageOps.fit(im, (595, 672), Image.LANCZOS)
-    d = ImageDraw.Draw(im); F = font(46); x0, y0, x1, y1 = d.textbbox((0, 0), text, font=F)
-    d.rounded_rectangle((16, 16, 16 + x1 - x0 + 40, 16 + y1 - y0 + 32), 12, fill=(24, 34, 50))
-    d.text((36 - x0, 32 - y0), text, font=F, fill="white")
+    d = ImageDraw.Draw(im); F = font(46); words = text.split()  # 글꼴에 빈칸 글자가 없어 낱말마다 따로 쓴다
+    box = [d.textbbox((0, 0), w, font=F) for w in words]; top = min(v[1] for v in box); h = max(v[3] for v in box) - top
+    W = sum(v[2] - v[0] for v in box) + 14 * (len(words) - 1)
+    d.rounded_rectangle((16, 16, 16 + W + 40, 16 + h + 32), 12, fill=(24, 34, 50)); x = 36
+    for w, v in zip(words, box): d.text((x - v[0], 32 - top), w, font=F, fill="white"); x += v[2] - v[0] + 14
     if lg:  # 배경이 복잡해도 보이도록 흰 바탕 위에 얹는다
         g = Image.open(LOGOS[lg]).convert("RGBA"); g = g.resize((190, round(g.height * 190 / g.width)), Image.LANCZOS)
         X, Y = 595 - 190 - 26, 672 - g.height - 24
