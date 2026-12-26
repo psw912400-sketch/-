@@ -24,6 +24,7 @@ def text(d, y, t, size, fill, cx=W / 2, mw=960):  # 글꼴에 빈칸이 없어 �
 
 def load(p, w, h, m=1.12):  # 확대 여유(m)를 두고 자름
     im = ImageOps.exif_transpose(Image.open(src / p["file"])).convert("RGB")
+    if "crop" in p: im = im.crop([round(v * z) for v, z in zip(p["crop"], im.size * 2)])  # 0~1 비율
     return ImageOps.fit(im, (round(w * m), round(h * m)), Image.LANCZOS, centering=p.get("at", [.5, .5]))
 
 
