@@ -48,7 +48,8 @@ def caption(im, text="", pos="tl", logo=None):
         g = Image.open(LOGOS[logo]).convert("RGBA")
         g = g.resize((round(w * .13), round(w * .13 * g.height / g.width)), Image.LANCZOS)
         x, y, p = w - m - g.width, h - m - g.height, round(w * .008)
-        if logo == "im" and ImageStat.Stat(im.crop((x, y, x + g.width, y + g.height)).convert("L")).mean[0] < 125:
-            d.rounded_rectangle([x - p, y - p, x + g.width + p, y + g.height + p], p, fill=(255, 255, 255, 225))  # 어두운 사진에서 검은 글자가 묻히지 않게
+        st = ImageStat.Stat(im.crop((x, y, x + g.width, y + g.height)).convert("L"))
+        if logo == "im" and (st.mean[0] < 125 or st.stddev[0] > 12):  # 카페트처럼 무늬가 있는 바탕도 포함
+            d.rounded_rectangle([x - p, y - p, x + g.width + p, y + g.height + p], p, fill=(255, 255, 255, 225))  # 검은 글자가 묻히지 않게
         layer.alpha_composite(g, (x, y))
     return Image.alpha_composite(im, layer).convert("RGB")
