@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""썸네일 시안 6종(1080x1080). 사용법: styles.py 설정.json 사진폴더 출력폴더 [A B ...]
+설정: brand(ab|im), t1(첫 줄), t2(강조 줄), sub(짧은 부제), tel, main, detail, l, r (사진 = [파일, "x% y%", 확대]), ltag, rtag
+네이버 검색 칸에서 가장자리 약 6%가 잘리므로 글자는 모두 90px 이상 안쪽에 둔다. 전후 표시는 같은 자리 사진일 때만 쓴다."""
+import html, json, pathlib, subprocess, sys, tempfile, concurrent.futures as cf
+from PIL import Image, ImageOps
+c = json.load(open(sys.argv[1], encoding="utf8")); src, out = map(pathlib.Path, sys.argv[2:4]); out.mkdir(exist_ok=True, parents=True)
+FONT = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts/jalnan.woff"  # 없으면 render.py를 한 번 실행
+assert FONT.exists(), "render.py를 한 번 실행해 글꼴을 받으세요"
+ab = c["brand"] == "ab"
+M, HI, DK, NAME = ("#00488C", "#FFDB00", "#0B2545", "올바른종합환경") if ab else ("#0B57E3", "#FFFFFF", "#0A1020", "아이엠클리닝")
+PALE = "#FFDB00" if ab else "#E6F0FF"; e = html.escape
+T1, T2, SUB, TEL = (e(c[k]) for k in ("t1", "t2", "sub", "tel"))
+tmp = pathlib.Path(tempfile.mkdtemp())
+
+
+def photo(k, style):
+    f, pos, z = c[k]; p = tmp / f"{k}.jpg"
+    if not p.exists():
+        im = ImageOps.exif_transpose(Image.open(src / f)).convert("RGB"); im.thumbnail((2200, 2200)); im.save(p, quality=93)
+    return f'<div style="position:absolute;overflow:hidden;{style}"><img src="{p.as_uri()}" style="width:100%;height:100%;object-fit:cover;object-position:{pos};transform:scale({z});transform-origin:{pos}"></div>'
+
+
+def box(style, inner=""): return f'<div style="position:absolute;{style}">{inner}</div>'
+
+
+def fit(t, w, mx): return min(mx, int(w / sum(.9 if ord(x) > 255 else .32 if x == " " else .55 for x in t)))  # 한 줄에 맞는 글자 크기
+
+
+def line(t, y, w, mx, col, x="left:96px", extra=""): return box(f"{x};top:{y}px;font-size:{fit(t, w, mx)}px;color:{col};line-height:1;{extra}", t)
+
+
+C = "left:0;right:0;text-align:center"
+pill = lambda y, bg, fg, x=C, s=44, t=NAME: box(f"{x};top:{y}px", f'<span style="display:inline-block;background:{bg};color:{fg};font-size:{s}px;line-height:1;padding:17px 28px 13px;border-radius:14px">{t}</span>')
+D = {
+    # A 큰 글자: 사진 전체 + 아래 띠
+    "A": lambda: photo("main", "inset:0") + box(f"left:0;right:0;top:300px;bottom:0;background:linear-gradient(transparent,{DK}E8 50%)")
+    + pill(100, PALE if ab else M, DK if ab else "#fff", "left:96px") + line(T1, 596, 830, 150, "#fff") + line(T2, 740, 830, 172, HI if ab else "#7DB8FF")
+    + box("left:96px;top:940px;font-size:48px;line-height:1;color:#fff", SUB),
+    # B 좌우 비교
+    "B": lambda: box(f"inset:0;background:{M}") + line(T1 + " " + T2, 118, 840, 130, "#fff", C) + box(f"{C};top:252px;font-size:52px;line-height:1;color:{'#FFDB00' if ab else '#CFE6FF'}", SUB)
+    + photo("l", "left:0;width:534px;top:346px;height:560px") + photo("r", "left:546px;right:0;top:346px;height:560px")
+    + pill(790, "#263238", "#fff", "left:0;width:534px;text-align:center", 60, e(c["ltag"])) + pill(790, PALE if ab else "#fff", DK if ab else M, "left:546px;right:0;text-align:center", 60, e(c["rtag"]))
+    + box(f"{C};top:942px;font-size:48px;line-height:1;color:#fff", NAME),
+    # C 사선
+    "C": lambda: photo("main", "left:0;right:0;top:0;height:700px") + box(f"inset:0;background:{HI if ab else DK};clip-path:polygon(0 640px,100% 470px,100% 100%,0 100%)")
+    + box(f"inset:0;background:{M};clip-path:polygon(0 668px,100% 498px,100% 100%,0 100%)") + line(T1, 664, 800, 116, "#fff") + line(T2, 784, 860, 148, HI)
+    + box("left:96px;top:962px;font-size:42px;line-height:1;color:#fff", NAME) + box("right:96px;top:962px;font-size:42px;line-height:1;color:#fff", TEL),
+    # D 액자
+    "D": lambda: box(f"inset:0;background:{M}") + photo("main", "left:84px;right:84px;top:84px;height:590px;border-radius:30px")
+    + box(f"left:140px;right:140px;top:596px;height:128px;border-radius:64px;background:{PALE if ab else '#fff'}") + line(T1, 660, 640, 84, DK if ab else M, C, "transform:translateY(-46%)")
+    + line(T2, 768, 860, 160, "#fff", C) + box(f"{C};top:948px;font-size:44px;line-height:1;color:{'#FFDB00' if ab else '#CFE6FF'}", SUB),
+    # E 확대 동그라미
+    "E": lambda: photo("main", "left:0;right:0;top:0;height:720px") + photo("detail", f"right:70px;top:330px;width:420px;height:420px;border-radius:50%;border:16px solid {HI if ab else M};box-sizing:border-box")
+    + box("left:0;right:0;top:720px;bottom:0;background:#fff;z-index:-1") + pill(100, M, "#fff", "left:96px")
+    + line(T1, 776, 640, 96, DK) + line(T2, 884, 888, 128, M),
+    # F 밝은 바탕, 큰 질문
+    "F": lambda: box(f"inset:0;background:{PALE}") + pill(92, M, "#fff", C) + line(T1, 206, 880, 140, DK, C) + line(T2, 354, 880, 176, M, C)
+    + photo("main", "left:84px;right:84px;top:556px;height:350px;border-radius:30px") + box(f"{C};top:940px;font-size:50px;line-height:1;color:{DK}", SUB),
+}
+
+
+def make(k):
+    h, png = tmp / f"{k}.html", tmp / f"{k}.png"
+    h.write_text(f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:R;src:url({FONT.as_uri()})}}*{{margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R;letter-spacing:-.05em;white-space:nowrap;background:#fff}}</style>" + D[k](), encoding="utf8")
+    subprocess.run(["/opt/pw-browsers/chromium", "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files", f"--user-data-dir={tmp / ('u' + k)}",
+                    "--window-size=1080,1200", "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={png}", h.as_uri()], check=True, capture_output=True)
+    o = out / f"{c['brand']}_{k}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
+
+
+for k in ("main", "detail", "l", "r"): photo(k, "")
+with cf.ThreadPoolExecutor(3) as x: print(*x.map(make, sys.argv[4:] or D), sep="\n")
