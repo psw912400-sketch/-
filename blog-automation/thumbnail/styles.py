@@ -2,11 +2,25 @@
 """썸네일 시안 6종(1080x1080). 사용법: styles.py 설정.json 사진폴더 출력폴더 [A B ...]
 설정: brand(ab|im), t1(첫 줄), t2(강조 줄), sub(짧은 부제), tel, main, detail, l, r (사진 = [파일, "x% y%", 확대]), ltag, rtag
 네이버 검색 칸에서 가장자리 약 6%가 잘리므로 글자는 모두 90px 이상 안쪽에 둔다. 전후 표시는 같은 자리 사진일 때만 쓴다."""
-import html, json, pathlib, subprocess, sys, tempfile, concurrent.futures as cf
-from PIL import Image, ImageOps
+import html, json, pathlib, subprocess, sys, tempfile, urllib.request, concurrent.futures as cf
+from PIL import Image, ImageFont, ImageOps
 c = json.load(open(sys.argv[1], encoding="utf8")); src, out = map(pathlib.Path, sys.argv[2:4]); out.mkdir(exist_ok=True, parents=True)
-FONT = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts/jalnan.woff"  # 없으면 render.py를 한 번 실행
-assert FONT.exists(), "render.py를 한 번 실행해 글꼴을 받으세요"
+G = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
+FONTS = {  # 설정의 "font" 이름: 파일, 주소, 굵기, 자간(em), 제목 최대 크기 배율
+    "jalnan": ("jalnan.woff", "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff", 400, -.05, 1),
+    "blackhan": ("blackhan.ttf", G + "blackhansans/BlackHanSans-Regular.ttf", 400, -.02, 1.14),
+    "gmarket": ("gmarket.woff", "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff", 400, -.05, 1),
+    "noto": ("noto.ttf", G + "notosanskr/NotoSansKR%5Bwght%5D.ttf", 900, -.05, 1),
+    "bagel": ("bagel.ttf", G + "bagelfatone/BagelFatOne-Regular.ttf", 400, -.02, 1.08),
+    "dohyeon": ("dohyeon.ttf", G + "dohyeon/DoHyeon-Regular.ttf", 400, -.01, 1.16),
+    "jua": ("jua.ttf", G + "jua/Jua-Regular.ttf", 400, -.02, 1.12),
+}
+FN = c.get("font", "jalnan"); ff, url, WT, LS, UP = FONTS[FN]
+WS = -.1 if FN in ("blackhan", "dohyeon", "jua") else 0  # 낱말 사이가 넓은 글꼴
+FONT = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts" / ff; FONT.parent.mkdir(exist_ok=True)
+if not FONT.exists(): FONT.write_bytes(urllib.request.urlopen(url, timeout=60).read())
+_f = ImageFont.truetype(str(FONT), 200)
+if WT == 900: _f.set_variation_by_axes([900])
 ab = c["brand"] == "ab"
 M, HI, DK, NAME = ("#00488C", "#FFDB00", "#0B2545", "올바른종합환경") if ab else ("#0B57E3", "#FFFFFF", "#0A1020", "아이엠클리닝")
 PALE = "#FFDB00" if ab else "#E6F0FF"; e = html.escape
@@ -24,7 +38,7 @@ def photo(k, style):
 def box(style, inner=""): return f'<div style="position:absolute;{style}">{inner}</div>'
 
 
-def fit(t, w, mx): return min(mx, int(w / sum(.9 if ord(x) > 255 else .32 if x == " " else .55 for x in t)))  # 한 줄에 맞는 글자 크기
+def fit(t, w, mx): t = html.unescape(t); return min(int(mx * UP), int(w / (_f.getlength(t.replace(" ", "")) / 200 + (.3 + WS) * t.count(" ") + LS * len(t))))  # 실제 글자 폭으로 한 줄에 맞춤
 
 
 def line(t, y, w, mx, col, x="left:96px", extra=""): return box(f"{x};top:{y}px;font-size:{fit(t, w, mx)}px;color:{col};line-height:1;{extra}", t)
@@ -62,10 +76,10 @@ D = {
 
 def make(k):
     h, png = tmp / f"{k}.html", tmp / f"{k}.png"
-    h.write_text(f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:R;src:url({FONT.as_uri()})}}*{{margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R;letter-spacing:-.05em;white-space:nowrap;background:#fff}}</style>" + D[k](), encoding="utf8")
+    h.write_text(f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:R;font-weight:100 900;src:url({FONT.as_uri()})}}*{{margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R;font-weight:{WT};letter-spacing:{LS}em;word-spacing:{WS}em;white-space:nowrap;background:#fff}}</style>" + D[k](), encoding="utf8")
     subprocess.run(["/opt/pw-browsers/chromium", "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files", f"--user-data-dir={tmp / ('u' + k)}",
                     "--window-size=1080,1200", "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={png}", h.as_uri()], check=True, capture_output=True)
-    o = out / f"{c['brand']}_{k}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
+    o = out / f"{c['brand']}_{k}{'' if FN == 'jalnan' else '_' + FN}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
 
 
 SAVED = {"ab": "ABCDE", "im": "ABCE"}  # 사용자가 고른 디자인(A=1번 ... F=6번). 번호를 적지 않으면 이것만 만든다
