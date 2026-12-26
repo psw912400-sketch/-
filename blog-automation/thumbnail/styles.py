@@ -68,5 +68,6 @@ def make(k):
     o = out / f"{c['brand']}_{k}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
 
 
+SAVED = {"ab": "ABCDE", "im": "ABCE"}  # 사용자가 고른 디자인(A=1번 ... F=6번). 번호를 적지 않으면 이것만 만든다
 for k in ("main", "detail", "l", "r"): photo(k, "")
-with cf.ThreadPoolExecutor(3) as x: print(*x.map(make, sys.argv[4:] or D), sep="\n")
+with cf.ThreadPoolExecutor(3) as x: print(*x.map(make, sys.argv[4:] or SAVED[c['brand']]), sep="\n")
