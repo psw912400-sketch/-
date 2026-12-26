@@ -3,6 +3,7 @@
 
 사용법: make_handoff.py 패키지폴더 --category 카테고리 [--scope 작업범위] [--note 주의사항 ...]
 - handoff.md, 편집지시서.md, 플레이스_새소식.txt를 전달 형식으로 다시 쓴다
+- 현장 글은 --video 클립.mp4 와 --clip-text 설명.txt(첫 줄은 영상 제목)가 꼭 있어야 한다. video 폴더에 넣는다
 - 원본사진 폴더는 패키지 옆의 <이름>_원본사진 폴더로 옮긴다
 - 하나라도 맞지 않으면 ZIP을 만들지 않고 끝낸다
 """
@@ -12,6 +13,7 @@ BR = {"아이엠클리닝": ("psw2322", "010-7795-2322", "올바른종합환경"
 ADDR = {"아이엠클리닝": "서울 송파구 가락로 171", "올바른종합환경": "경기 광명시 일직로99번길 28"}  # 플레이스 주소
 a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("--category", required=True)
 a.add_argument("--scope", default="신규 임시저장"); a.add_argument("--note", action="append", default=[])
+a.add_argument("--video"); a.add_argument("--clip-text"); a.add_argument("--no-video", action="store_true", help="영상 없이 전달하기로 사용자가 정했을 때만")
 a = a.parse_args(); P = os.path.abspath(a.dir); N = os.path.basename(P); base = os.path.dirname(P)
 def rd(f): return open(f"{P}/{f}", encoding="utf-8-sig").read()
 def wr(f, s): open(f"{P}/{f}", "w", encoding="utf8").write(s.strip() + "\n")
@@ -29,6 +31,19 @@ if otel in txt + htm: err.append("다른 업체 전화번호가 섞임")
 if not txt.startswith(m["title"]): err.append("txt 첫 줄이 제목과 다름")
 info = m.get("post_type") == "info"  # 정보 글은 앞쪽 전화번호 없이 배너만 쓴다
 if not info and f'href="tel:{tel}"' not in htm: err.append("앞쪽 전화 링크 없음")
+if not info and not a.video and not a.no_video: err.append("현장 글에 클립 영상이 없음 (--video, --clip-text)")
+vid = vt = None
+if a.video:
+    vid = "video/" + os.path.basename(a.video)
+    if not a.clip_text: err.append("클립 설명이 없음 (--clip-text)")
+    else:
+        vt = open(a.clip_text, encoding="utf8").read().strip()
+        if otel in vt: err.append("클립 설명에 다른 업체 전화번호가 섞임")
+    q = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", a.video], capture_output=True, text=True, check=True).stdout)
+    s = next(x for x in q["streams"] if x["codec_type"] == "video")
+    if s["height"] <= s["width"] or float(q["format"]["duration"]) > 90: err.append("클립은 세로, 90초 이하여야 함")
+    tags = {k.lower() for x in [q["format"], *q["streams"]] for k in x.get("tags", {})}
+    if any(re.search("location|gps|make|model|creation|artist|comment", k) for k in tags): err.append(f"영상에 촬영정보가 남아 있음: {sorted(tags)}")
 banner = nums[max(nums)]
 if "배너" not in banner: err.append("마지막 사진이 배너가 아님")
 
@@ -84,6 +99,8 @@ wr("편집지시서.md", f"""# 편집지시서 · {m['brand']} 블로그 (전달
 - 사진 설명은 사진 안에 이미 들어 있습니다. 사진 아래에 캡션을 다시 쓰지 않습니다.
 - 사진을 자르거나 돌리지 않고, 로고도 추가하지 않습니다.
 """)
+vstep = f"""   - **동영상:** `{vid}`를 편집기의 **동영상 버튼**으로 직접 업로드해 [사진 01] 바로 다음, 첫 소제목 "{H[0]}" 바로 위에 1개만 넣습니다. 동영상 제목을 물으면 "{vt.splitlines()[0]}"로 적습니다. 업로드가 끝까지 처리된 뒤에 임시저장합니다. **대표는 썸네일 사진으로 유지**하고 영상으로 바꾸지 않습니다. 업로드가 안 되면 자리를 비워 두고 알려줍니다.
+""" if vid and vt else ""
 rows = "\n".join(f"| [사진 {k}] | images/{v} |" for k, v in sorted(nums.items()))
 notes = "".join(f"- {x}\n" for x in a.note)
 news = os.path.exists(P + "/플레이스_새소식.txt")
@@ -102,7 +119,7 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 | 전화 링크 | tel:{tel} ({"맨 아래 배너만" if info else "앞쪽 번호, 맨 아래 배너"}) |
 | 썸네일(대표 사진) | images/00_thumbnail.jpg |
 | 배너 | images/{banner} |
-| 플레이스 지도 | {m['brand']}, {ADDR[m['brand']]} (https://m.place.naver.com/place/{place}) |
+{f"| 동영상 | {vid} (1개) |{chr(10)}" if vid else ""}| 플레이스 지도 | {m['brand']}, {ADDR[m['brand']]} (https://m.place.naver.com/place/{place}) |
 | 태그 | {txt.strip().splitlines()[-1]} |
 
 ## 2. 작업 순서
@@ -111,9 +128,9 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 3. 제목과 카테고리를 넣고, 맨 위에 썸네일을 넣어 대표 사진으로 지정합니다.
 4. `붙여넣기용.html`의 본문을 넣습니다. 서식이 깨지면 `붙여넣기용.txt`를 쓰고 `편집지시서.md`대로 꾸밉니다.
 5. `[사진 01]` 표식 자리에 아래 표의 파일을 넣고 표식 글자는 지웁니다. 모든 사진은 편집기의 **사진 버튼으로 images 폴더의 파일을 직접 업로드**합니다. 사진 주소(URL)나 HTML의 img 태그로 붙여넣지 않습니다. 그렇게 넣으면 화면에는 보여도 검색 결과에 사진이 펼쳐지지 않을 수 있습니다.
-6. 전화 링크 {1 if info else 2}곳을 겁니다.
+{vstep}6. 전화 링크 {1 if info else 2}곳을 겁니다.
 7. 배너 아래, 태그 위에 **우리 업체 플레이스**를 장소로 첨부합니다(작업 정보 표의 이름과 주소). 큰 지도 그림이 아니라 업체명과 주소만 한 줄로 보이는 **작은 카드형**으로 바꿉니다.
-8. 임시저장한 뒤 다시 열어 사진 수, 순서, 링크, 남은 표식이 없는지 확인합니다.
+8. 임시저장한 뒤 다시 열어 사진 수{", 동영상 1개" if vid else ""}, 순서, 링크, 남은 표식이 없는지 확인합니다.
 
 ## 3. 사진 표식과 파일
 | 본문 표식 | 파일 |
@@ -130,7 +147,7 @@ wr("handoff.md", f"""# 네이버 업로드 전달서 · {N}
 - 로그인, 인증번호, 보안문자는 사용자가 직접 처리합니다. 비밀번호를 묻거나 저장하지 않습니다.
 {notes}
 ## 5. 끝난 뒤 알려줄 내용
-임시저장 여부, 넣은 사진 수, 전화 링크 {1 if info else 2}곳 확인 여부, 첨부한 지도의 업체명과 주소, 넣지 못했거나 달라진 부분
+임시저장 여부, 넣은 사진 수, {"동영상을 넣은 위치, " if vid else ""}전화 링크 {1 if info else 2}곳 확인 여부, 첨부한 지도의 업체명과 주소, 넣지 못했거나 달라진 부분
 """ + ("""
 ## 6. 플레이스 새소식은 별도 작업
 `플레이스_새소식.txt`는 스마트플레이스용입니다. 블로그 본문에 넣지 않습니다. 블로그 글이 발행된 뒤 따로 요청받았을 때만 작업합니다.
@@ -153,6 +170,9 @@ if news:
 
 [사진]
 {fs}""")
+if vid and vt:
+    os.makedirs(P + "/video", exist_ok=True); shutil.copy(a.video, f"{P}/{vid}")
+    wr("네이버클립_설명.txt", "※ 휴대폰 네이버 앱 클립에 올릴 때 쓰는 문구입니다. 블로그 본문에는 넣지 않습니다. 사용자가 직접 올립니다.\n\n" + vt)
 wr("manifest.json", json.dumps({**m, "category": a.category, "scope": a.scope, "handoff_format": 4}, ensure_ascii=False, indent=2))
 if re.search(r"chatgpt|사이드패널|chrome|크롬", "".join(rd(f) for f in os.listdir(P) if os.path.isfile(f"{P}/{f}")), re.I): err.append("특정 도구 전용 문구가 남아 있음")
 if err: sys.exit("전달 불가\n- " + "\n- ".join(err))
@@ -167,4 +187,4 @@ with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
 if subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos/check_metadata.py"), z]).returncode:
     os.remove(z)
     sys.exit("전달 불가\n- 사진에 메타데이터가 남아 있어 ZIP을 지웠습니다")
-print("통과:", z, f"/ images {len(imgs)}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 노랑 {len(Y)} 파랑 {len(HB)} 초록 {len(HG)}")
+print("통과:", z, f"/ images {len(imgs)}개, 영상 {1 if vid else 0}개, 소제목 {len(H)}, 굵게 {len(BO)}, 형광펜 노랑 {len(Y)} 파랑 {len(HB)} 초록 {len(HG)}")
