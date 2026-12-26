@@ -30,7 +30,7 @@ if m["blog_id"] != blog or m["banner_link"] != "tel:" + tel: err.append("manifes
 if otel in txt + htm: err.append("다른 업체 전화번호가 섞임")
 if not txt.startswith(m["title"]): err.append("txt 첫 줄이 제목과 다름")
 for n, s in (("txt", txt), ("html", htm)):
-    if "주차할 자리" not in s or "주차요금은 고객사 부담" not in s: err.append(f"{n}: 주차 안내 문구 없음 (주차할 자리 필요, 주차요금은 고객사 부담)")
+    if "주차할 자리" not in s or "주차요금이 발생할 경우" not in s or "고객사 부담입니다" not in s: err.append(f"{n}: 주차 안내 문구 없음 (주차할 자리 필요, 주차요금이 발생할 경우 고객사 부담)")
 info = m.get("post_type") == "info"  # 정보 글은 앞쪽 전화번호 없이 배너만 쓴다
 if not info and f'href="tel:{tel}"' not in htm: err.append("앞쪽 전화 링크 없음")
 if not info and not a.video and not a.no_video: err.append("현장 글에 클립 영상이 없음 (--video, --clip-text)")
