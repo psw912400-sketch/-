@@ -15,10 +15,13 @@ FONTS = {  # 설정의 "font" 이름: 파일, 주소, 굵기, 자간(em), 제목
     "dohyeon": ("dohyeon.ttf", G + "dohyeon/DoHyeon-Regular.ttf", 400, -.01, 1.16),
     "jua": ("jua.ttf", G + "jua/Jua-Regular.ttf", 400, -.02, 1.12),
 }
-FN = c.get("font", "jalnan"); ff, url, WT, LS, UP = FONTS[FN]
+FN = c.get("font", "blackhan" if c["brand"] == "ab" else "jalnan")  # 올바른 제목은 검은고딕(사용자 선택); ff, url, WT, LS, UP = FONTS[FN]
 WS = -.1 if FN in ("blackhan", "dohyeon", "jua") else 0  # 낱말 사이가 넓은 글꼴
 FONT = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts" / ff; FONT.parent.mkdir(exist_ok=True)
 if not FONT.exists(): FONT.write_bytes(urllib.request.urlopen(url, timeout=60).read())
+F2 = c.get("font2", "gmarket" if FN == "blackhan" else FN); ff2, url2, WT2, LS2, _ = FONTS[F2]  # 업체명, 전화번호, 부제
+FONT2 = FONT.parent / ff2
+if not FONT2.exists(): FONT2.write_bytes(urllib.request.urlopen(url2, timeout=60).read())
 _f = ImageFont.truetype(str(FONT), 200)
 if WT == 900: _f.set_variation_by_axes([900])
 ab = c["brand"] == "ab"
@@ -41,7 +44,7 @@ def box(style, inner=""): return f'<div style="position:absolute;{style}">{inner
 def fit(t, w, mx): t = html.unescape(t); return min(int(mx * UP), int(w / (_f.getlength(t.replace(" ", "")) / 200 + (.3 + WS) * t.count(" ") + LS * len(t))))  # 실제 글자 폭으로 한 줄에 맞춤
 
 
-def line(t, y, w, mx, col, x="left:96px", extra=""): return box(f"{x};top:{y}px;font-size:{fit(t, w, mx)}px;color:{col};line-height:1;{extra}", t)
+def line(t, y, w, mx, col, x="left:96px", extra=""): return box(f"{x};top:{y}px;font-size:{fit(t, w, mx)}px;color:{col};line-height:1;font-family:R;font-weight:{WT};letter-spacing:{LS}em;word-spacing:{WS}em;{extra}", t)
 
 
 C = "left:0;right:0;text-align:center"
@@ -76,10 +79,10 @@ D = {
 
 def make(k):
     h, png = tmp / f"{k}.html", tmp / f"{k}.png"
-    h.write_text(f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:R;font-weight:100 900;src:url({FONT.as_uri()})}}*{{margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:R;font-weight:{WT};letter-spacing:{LS}em;word-spacing:{WS}em;white-space:nowrap;background:#fff}}</style>" + D[k](), encoding="utf8")
+    h.write_text(f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:R;font-weight:100 900;src:url({FONT.as_uri()})}}@font-face{{font-family:S;font-weight:100 900;src:url({FONT2.as_uri()})}}*{{margin:0}}body{{width:1080px;height:1080px;position:relative;overflow:hidden;font-family:S;font-weight:{WT2};letter-spacing:{LS2}em;white-space:nowrap;background:#fff}}</style>" + D[k](), encoding="utf8")
     subprocess.run(["/opt/pw-browsers/chromium", "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files", f"--user-data-dir={tmp / ('u' + k)}",
                     "--window-size=1080,1200", "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={png}", h.as_uri()], check=True, capture_output=True)
-    o = out / f"{c['brand']}_{k}{'' if FN == 'jalnan' else '_' + FN}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
+    o = out / f"{c['brand']}_{k}{'_' + c['font'] if 'font' in c else ''}.jpg"; Image.open(png).convert("RGB").crop((0, 0, 2160, 2160)).resize((1080, 1080), Image.LANCZOS).save(o, quality=88, optimize=True, progressive=True); return o
 
 
 SAVED = {"ab": "ABCDE", "im": "ABCE"}  # 사용자가 고른 디자인(A=1번 ... F=6번). 번호를 적지 않으면 이것만 만든다
