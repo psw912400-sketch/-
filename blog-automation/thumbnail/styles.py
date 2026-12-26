@@ -15,7 +15,7 @@ FONTS = {  # 설정의 "font" 이름: 파일, 주소, 굵기, 자간(em), 제목
     "dohyeon": ("dohyeon.ttf", G + "dohyeon/DoHyeon-Regular.ttf", 400, -.01, 1.16),
     "jua": ("jua.ttf", G + "jua/Jua-Regular.ttf", 400, -.02, 1.12),
 }
-FN = c.get("font", "blackhan" if c["brand"] == "ab" else "jalnan")  # 올바른 제목은 검은고딕(사용자 선택); ff, url, WT, LS, UP = FONTS[FN]
+FN = c.get("font", "blackhan" if c["brand"] == "ab" else "jalnan"); ff, url, WT, LS, UP = FONTS[FN]  # 올바른 제목은 검은고딕(사용자 선택)
 WS = -.1 if FN in ("blackhan", "dohyeon", "jua") else 0  # 낱말 사이가 넓은 글꼴
 FONT = pathlib.Path(tempfile.gettempdir()) / "thumb-fonts" / ff; FONT.parent.mkdir(exist_ok=True)
 if not FONT.exists(): FONT.write_bytes(urllib.request.urlopen(url, timeout=60).read())
