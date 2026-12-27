@@ -45,9 +45,10 @@ if full:
         text(y + 54, [(str(k + 1), "white")], 44, (x + 18, x + 88)); text(y + 54, [(q_["title"], main)], 68, (x + 98, x + 495))
 else:
     text(58, [(name, hi)], 44); text(190, parts(s["title"]), 104); H, Y = 510, 270
+LB = c.get("labels", ["세척 전", "세척 후"])  # 같은 자리 전후 사진이 아니면 "labels"로 사실에 맞게 적는다
 for p, x, t, bg, fg in ((c["before"], 90, "전", "#263238", "white"), (c["after"], 605, "후", hi, "#0B2545")):
     pic(p, x)
-    if full: d.rounded_rectangle((x + 14, Y + H - 96, x + 244, Y + H - 14), 14, fill=bg); text(Y + H - 55, [("세척 " + t, fg)], 58, (x + 14, x + 244))
+    if full: d.rounded_rectangle((x + 14, Y + H - 96, x + 244, Y + H - 14), 14, fill=bg); text(Y + H - 55, [(LB[t == "후"], fg)], 58, (x + 14, x + 244))
     else: d.rounded_rectangle((x + 168, 650, x + 337, 764), 18, fill=bg); text(707, [(t, fg)], 88, (x, x + 505))
 text(850, parts(c["foot"].replace("|", " ")) if full else [(s["foot"], "white")], 42)
 data, q = encode(im, 230, 92); open(out, "wb").write(data); print(out, im.size, len(data) // 1024, "KB", q)

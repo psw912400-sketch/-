@@ -20,8 +20,9 @@ def pic(p, w, h):
     if "crop" in p: x0, y0, x1, y1 = p["crop"]; im = im.crop((int(x0*W), int(y0*H), int(x1*W), int(y1*H)))
     im = ImageOps.fit(im, (w, h), Image.LANCZOS); b = io.BytesIO(); im.save(b, "JPEG", quality=93)
     return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+LB = cfg.get("labels", ["세척 전", "세척 후"])  # 같은 자리 전후 사진이 아니면 "labels"로 사실에 맞게 적는다
 br = lambda s: s.replace("|", "<br>")
-ba = "".join(f'<figure><img src="{pic(p,512,400)}"><b class="{c}">{t}</b></figure>' for p, c, t in ((cfg["before"], "", "세척 전"), (cfg["after"], "a", "세척 후")))
+ba = "".join(f'<figure><img src="{pic(p,512,400)}"><b class="{c}">{t}</b></figure>' for p, c, t in ((cfg["before"], "", LB[0]), (cfg["after"], "a", LB[1])))
 cards = "".join(f'<div class="c"><img src="{pic(c,490,320)}"><i>{n}</i><h3>{br(c["title"])}</h3><p>{br(c["text"])}</p></div>' for n, c in enumerate(cfg["cards"], 1))
 html = f"""<meta charset=utf8><style>
 @font-face{{font-family:J;src:url({J})}}@font-face{{font-family:P;src:url({P})}}
