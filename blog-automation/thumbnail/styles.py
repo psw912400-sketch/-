@@ -31,6 +31,7 @@ ab = c["brand"] == "ab"
 M, HI, DK, NAME = ("#00488C", "#FFDB00", "#0B2545", "올바른종합환경") if ab else ("#0B57E3", "#FFFFFF", "#0A1020", "아이엠클리닝")
 PALE = "#FFDB00" if ab else "#E6F0FF"; e = html.escape
 T1, T2, SUB, TEL = (e(c[k]) for k in ("t1", "t2", "sub", "tel"))
+DESC = e(c.get("desc", "")); UPY = 70 if DESC else 0  # C 디자인 제목 아래 설명 한 줄(선택). 있으면 제목을 위로 올린다
 tmp = pathlib.Path(tempfile.mkdtemp())
 
 
@@ -63,8 +64,9 @@ D = {
     + pill(790, "#263238", "#fff", "left:0;width:534px;text-align:center", 60, e(c["ltag"])) + pill(790, PALE if ab else "#fff", DK if ab else M, "left:546px;right:0;text-align:center", 60, e(c["rtag"]))
     + box(f"{C};top:942px;font-size:48px;line-height:1;color:#fff", NAME),
     # C 사선
-    "C": lambda: photo("main", "left:0;right:0;top:0;height:700px") + box(f"inset:0;background:{HI if ab else DK};clip-path:polygon(0 640px,100% 470px,100% 100%,0 100%)")
-    + box(f"inset:0;background:{M};clip-path:polygon(0 668px,100% 498px,100% 100%,0 100%)") + line(T1, 664, 800, 116, "#fff") + line(T2, 784, 860, 148, HI)
+    "C": lambda: photo("main", f"left:0;right:0;top:0;height:{700 - UPY}px") + box(f"inset:0;background:{HI if ab else DK};clip-path:polygon(0 {640 - UPY}px,100% {470 - UPY}px,100% 100%,0 100%)")
+    + box(f"inset:0;background:{M};clip-path:polygon(0 {668 - UPY}px,100% {498 - UPY}px,100% 100%,0 100%)") + line(T1, 664 - UPY, 800, 116, "#fff") + line(T2, 784 - UPY, 860, 148, HI)
+    + (box("left:96px;top:868px;font-size:50px;line-height:1;color:#fff", DESC) if DESC else "")
     + box("left:96px;top:962px;font-size:42px;line-height:1;color:#fff", NAME) + box("right:96px;top:962px;font-size:42px;line-height:1;color:#fff", TEL),
     # D 액자
     "D": lambda: box(f"inset:0;background:{M}") + photo("main", "left:84px;right:84px;top:84px;height:590px;border-radius:30px")
