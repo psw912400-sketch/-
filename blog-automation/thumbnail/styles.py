@@ -13,6 +13,9 @@ FONTS = {  # 설정의 "font" 이름: 파일, 주소, 굵기, 자간(em), 제목
     "noto": ("noto.ttf", G + "notosanskr/NotoSansKR%5Bwght%5D.ttf", 900, -.05, 1),
     "bagel": ("bagel.ttf", G + "bagelfatone/BagelFatOne-Regular.ttf", 400, -.02, 1.08),
     "dohyeon": ("dohyeon.ttf", G + "dohyeon/DoHyeon-Regular.ttf", 400, -.01, 1.16),
+    "nanum": ("nanum.ttf", G + "nanumgothic/NanumGothic-ExtraBold.ttf", 400, -.05, .98),
+    "gothica1": ("gothica1.ttf", G + "gothica1/GothicA1-Black.ttf", 400, -.05, .94),
+    "plex": ("plex.ttf", G + "ibmplexsanskr/IBMPlexSansKR-Bold.ttf", 400, -.04, 1),
     "jua": ("jua.ttf", G + "jua/Jua-Regular.ttf", 400, -.02, 1.12),
 }
 FN = c.get("font", "blackhan" if c["brand"] == "ab" else "jalnan"); ff, url, WT, LS, UP = FONTS[FN]  # 올바른 제목은 검은고딕(사용자 선택)
