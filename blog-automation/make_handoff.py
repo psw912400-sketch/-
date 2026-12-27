@@ -23,6 +23,7 @@ if "전달 형식 v4" in old: sys.exit("이미 정리된 패키지입니다")
 txt, htm = rd("붙여넣기용.txt"), rd("붙여넣기용.html"); imgs = sorted(os.listdir(P + "/images"))
 nums = {f[:2]: f for f in imgs if f != "00_thumbnail.jpg"}
 if "00_thumbnail.jpg" not in imgs: err.append("썸네일 없음")
+if len(imgs) < 17: err.append(f"이미지 {len(imgs)}장: 썸네일과 배너를 포함해 17장 이상이어야 함")
 for n, s in (("txt", txt), ("html", htm)):
     if re.findall(r"\[사진 (\d\d)\]", s) != sorted(nums) or len(nums) != len(imgs) - 1:
         err.append(f"{n}: 사진 표식과 images 파일이 1:1이 아님")
