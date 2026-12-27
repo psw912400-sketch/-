@@ -1,9 +1,9 @@
-"""시공 사례 카드. 사용: python3 cases.py 원본폴더 출력img폴더  (index.html의 cases 표시 사이를 다시 채움)
+"""시공 사례 카드. 사용: python3 cases.py 원본폴더 출력img폴더 [index.html]  (index.html의 cases 표시 사이를 다시 채움)
 한 줄 = 분류|제목|작업|블로그 글번호|사진번호|자를 위쪽|자를 아래쪽. 고객사 상호는 쓰지 않음."""
 import sys, re, pathlib
 from collections import Counter
 from PIL import Image, ImageOps, ImageEnhance
-S, O = map(pathlib.Path, sys.argv[1:3]); O.mkdir(parents=True, exist_ok=True); H = pathlib.Path(__file__).with_name("index.html")
+S, O = map(pathlib.Path, sys.argv[1:3]); O.mkdir(parents=True, exist_ok=True); H = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else pathlib.Path(__file__).with_name("index.html")
 C = [l.split("|") for l in """에어컨|의왕 사무실|높은 천장 시스템에어컨 분해세척|224529832245|4|.12|.81
 카페트|여의도 사무실|카페트 습식 세척|224531496008|12|.12|.88
 바닥|마포구 사무실|50평 바닥 세척·왁스코팅|224397884345|20|0|.88
