@@ -58,7 +58,7 @@ shot(f"""{FONT}body{{width:{W}px;height:{H}px;background:#EDF3FF}}
 </style><div class=hero>{panel("im_W015.jpg", 1590, 1960, 110, HERO, 900, 74, 12, "filter:brightness(1.18);")}{panel("im_E007.jpg", 1972, 2250, 110, HERO, 860, 48, 20)}{panel("N111.jpg", 2262, 3110, 110, HERO, 1700, 100, 34)}
 <div class=top></div><div class=end></div></div>
 <div class=tab><img src="{(HERE.parent / "banners/imcleaning_logo.png").as_uri()}"></div>
-<div class=txt><small>사무실 · 학교 · 관공서 종합청소</small><h1>분해하고, 씻고,<br>확인까지 합니다</h1><p>에어컨 분해세척, 바닥 왁스코팅, 카페트 클리닝<br>서울 송파에서 서울·경기·인천으로 출장합니다.</p></div>
+<div class=txt><small>사무실 · 학교 · 관공서 종합청소</small><h1>분해하고, 씻고,<br>확인까지 합니다</h1><p>에어컨 분해세척, 바닥 왁스코팅, 카페트 클리닝<br>서울·경기·인천으로 출장합니다.</p></div>
 <div class=marks>{marks}</div>{cards}
 <div class=bar style="left:{COLS[0]}px;width:542px;background:#0B57E3;color:#fff"><span>전화 상담</span><b style="font-size:37px;letter-spacing:-.02em">010-7795-2322</b></div>
 <div class=bar style="left:{COLS[3]}px;width:170px;background:#FEE500;color:#191600">카카오톡 상담</div>
