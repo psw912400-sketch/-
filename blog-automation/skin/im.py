@@ -10,7 +10,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 P, OUT = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 BLOG = "https://blog.naver.com/PostList.naver?blogId=psw2322&amp;from=postList&amp;categoryNo="
 BLANK = "https://postfiles.pstatic.net/MjAyMjEyMDJfMTcy/MDAxNjY5OTQyMjI1OTA2.WXsSzd4CKer8EfPedNyxG2mMXJYVEWjnIPXAanWWESMg.0tFeKDBbMxy4uKIyeH1dXxSOqQjbsoCXYUY_kQqzkmEg.PNG.higore/0.png?type=w966"
-QUOTE = "https://map.naver.com/p/entry/place/1310352893"  # 새 홈페이지가 열리면 홈페이지 주소#contact 로 바꾼다
+QUOTE = "https://imcleaning.co.kr/#contact"
 W, H = 3000, 804
 COLS = [540 + x for x in (485, 671, 857, 1043, 1229)]
 CARD, BAR = (470, 168), (656, 88)  # y, 높이
