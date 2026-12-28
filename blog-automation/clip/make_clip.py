@@ -8,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(RO
 from caption import LOGOS, font
 c, src, out = json.load(open(sys.argv[1], encoding="utf8")), pathlib.Path(sys.argv[2]), sys.argv[3]
 main, hi, name = {"ab": ("#00488C", "#FFDB00", "올바른종합환경"), "im": ("#0B57E3", "#FFE45C", "아이엠클리닝")}[c["brand"]]
+LB = c.get("labels", ["세척 전", "세척 후"])
 W, H, TOP, FPS, FADE = 1080, 1920, 520, 30, 9
 
 
@@ -54,7 +55,7 @@ def scene(s, i):
         for k in range(n):
             f = base.copy()
             for j, a in enumerate(A): f.paste(zoom(a, W, h, k / n, False), (0, TOP + j * (h + 12)))
-            badge(f, TOP + 36, "세척 전", "#263238", "white"); badge(f, TOP + h + 48, "세척 후", hi, "#0B2545"); yield f
+            badge(f, TOP + 36, LB[0], "#263238", "white"); badge(f, TOP + h + 48, LB[1], hi, "#0B2545"); yield f
     else:
         a = load(P[0], W, H - TOP)
         for k in range(n): f = base.copy(); f.paste(zoom(a, W, H - TOP, k / n, i % 2), (0, TOP)); yield f

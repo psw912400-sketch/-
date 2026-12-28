@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """세척 전후 비교 사진 1장(가로)을 만든다.
 사용법: render_ba.py 전.jpg 왼,위,오른,아래 후.jpg 왼,위,오른,아래 출력.jpg [ab]  (자르기는 0~1 비율, 마지막 값은 로고)"""
-import pathlib, sys
+import os, pathlib, sys
 from PIL import Image, ImageDraw, ImageOps
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "photos"))
 from optimize import encode
@@ -22,5 +22,5 @@ def half(f, c, text, lg):
         d.rounded_rectangle((X - 12, Y - 10, X + 202, Y + g.height + 10), 12, fill="white"); im.paste(g, (X, Y), g)
     return im
 cv = Image.new("RGB", (1200, 672), "white")
-cv.paste(half(f1, c1, "세척 전", None), (0, 0)); cv.paste(half(f2, c2, "세척 후", logo), (605, 0))
+cv.paste(half(f1, c1, os.environ.get("WORD", "세척") + " 전", None), (0, 0)); cv.paste(half(f2, c2, os.environ.get("WORD", "세척") + " 후", logo), (605, 0))
 d, q = encode(cv, 230, 92); open(out, "wb").write(d); print(out, cv.size, len(d) // 1024, "KB", q)
